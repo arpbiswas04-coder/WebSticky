@@ -4,11 +4,13 @@
 
 **Make the internet your personal notebook.**
 
-![Version](https://img.shields.io/badge/version-1.0.0%20beta-6547dd)
+![Version](https://img.shields.io/badge/version-1.1.0%20beta-FFCA73)
 ![Chrome](https://img.shields.io/badge/Chrome-Manifest%20V3-236449)
 ![TypeScript](https://img.shields.io/badge/TypeScript-React-315c99)
 
-[Install](#installation) · [Features](#features) · [Build](#build-from-source) · [Architecture](#system-architecture) · [Contribute](CONTRIBUTING.md)
+**[Download WebSticky v1.1.0 for Chrome](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.1.0/WebSticky-v1.1.0-chrome.zip)** · [Release notes](https://github.com/arpbiswas04-coder/WebSticky/releases/tag/v1.1.0) · [SHA-256 checksum](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.1.0/WebSticky-v1.1.0-chrome.zip.sha256)
+
+[Install](#installation) · [Upgrade](#upgrading-from-v100) · [Features](#features) · [Build](#build-from-source) · [Architecture](#system-architecture) · [Contribute](CONTRIBUTING.md)
 
 ## About WebSticky
 
@@ -51,8 +53,8 @@ Screenshots use a local test article and fictional data. The popup and panel wer
 
 ### Ready-to-use extension
 
-1. On this repository's GitHub page, open [Releases](https://github.com/arpbiswas04-coder/WebSticky/releases). Look for the latest WebSticky Chrome package, including pre-releases while the project is in beta. If no package is available, use the source build below.
-2. Under **Assets**, download [WebSticky-v1.0.0-chrome.zip](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.0.0/WebSticky-v1.0.0-chrome.zip) from the [verified 1.0.0 beta release](https://github.com/arpbiswas04-coder/WebSticky/releases/tag/v1.0.0). GitHub's automatic **Source code (zip)** contains development files and needs a build.
+1. Download [WebSticky-v1.1.0-chrome.zip](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.1.0/WebSticky-v1.1.0-chrome.zip). GitHub's automatic **Source code** archives require a build.
+2. To verify the download in PowerShell, run `Get-FileHash .\WebSticky-v1.1.0-chrome.zip -Algorithm SHA256` and compare the hash with the checksum under [release assets](https://github.com/arpbiswas04-coder/WebSticky/releases/tag/v1.1.0).
 3. Extract the package to a permanent folder. Keep it there while Chrome uses it. No Node.js installation is needed.
 4. In desktop Chrome open `chrome://extensions`, enable **Developer mode**, then select **Load unpacked**.
 5. Select the extracted folder containing `manifest.json`. Open Chrome's extensions menu and pin WebSticky.
@@ -60,6 +62,14 @@ Screenshots use a local test article and fictional data. The popup and panel wer
 
 **Troubleshooting**
 If Chrome cannot find the manifest, check the selected folder and ZIP name. If nothing appears, reload the site, check Chrome's site permissions, and review private mode, exclusions and visibility in Settings. Re-enable the host after a reset. Keep the installed path stable and export a backup before changing installations.
+
+### Upgrading from v1.0.0
+
+1. In WebSticky, open **Settings → Export JSON** and keep the backup outside the extension folder.
+2. Extract the new ZIP separately. Copy the extracted files into the same folder Chrome already loads, replacing matching files. Keep the existing extension installed and keep `manifest.json` at the folder root.
+3. Open `chrome://extensions`, click **Reload** on WebSticky, and refresh your open websites. Check that the version reads **1.1.0** and your notes appear in the dashboard.
+
+Loading from another folder can create a separate extension with its own local storage. To bring notes into that installation, use **Settings → Import JSON** and choose **MERGE**.
 
 ### Build from source
 

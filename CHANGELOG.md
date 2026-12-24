@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 • Chrome beta
+
+- Find recent notes in a redesigned dashboard with collection shortcuts, collapsible filters and colorful cards in both themes.
+- Customize each note with nine colors, four typefaces, three text sizes and plain, ruled, dotted or grid paper.
+- Click a highlight to recolor it, add or open a note, or remove the color while keeping the attached note. Standalone highlights can be restored from Trash.
+- Added inline link editing, a checklist shortcut and a compact selection toolbar.
+- Improved validation of saved site access and note styles, reduced redundant dashboard refreshes and removed unused theme code.
+
 ## 1.0.0 • Chrome beta
 
 - Added local floating cards, rich text editing, element links and text highlights.
