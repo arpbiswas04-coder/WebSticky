@@ -2,7 +2,7 @@
 
 WebSticky stores your notes, tags, collection names, reminders, settings and enabled sites in this Chrome profile. It does not use analytics, advertising, remote processing, account services or cloud sync. It does not sell or send your notes or history to a server. Opening links and original pages navigates Chrome to those destinations.
 
-When you create an annotation, local data can include the page title, a cleaned URL, selected text, nearby text, element attributes and layout. Matching examines page text on enabled pages. The script avoids standard form controls and does not read password or payment field values. URLs and ordinary page text may still contain personal information. Avoid annotating banking, checkout, health or sign-in pages.
+When you create an annotation, local data can include the page title, a cleaned URL, selected text, nearby text, headings, accessible names, selected element and ancestor attributes (including list item identifiers), resource paths and layout. Matching examines page text on enabled pages. The script avoids standard form controls and does not read password or payment field values. URLs and ordinary page text may still contain personal information. Avoid annotating banking, checkout, health or sign-in pages.
 
 On-page content is shared with the website environment. The shadow root is not a security boundary. A site could inspect, alter or record displayed notes or typing. Use Settings → Private before visiting sensitive sites. This suppresses overlays and leaves extension views available. Disable access completely in Chrome extension details. Exclusions alone suppress display without revoking browser permissions.
 

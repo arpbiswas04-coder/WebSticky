@@ -88,6 +88,22 @@ export function Preferences({ notes, s }: State) {
             />
           </label>
         ))}
+        <label>
+          Anchor matching
+          <select
+            value={s.anchorThreshold ?? 0.66}
+            onChange={(e) =>
+              configure({ anchorThreshold: Number(e.target.value) })
+            }
+          >
+            <option value={0.66}>Balanced</option>
+            <option value={0.85}>Strict</option>
+          </select>
+        </label>
+        <p>
+          Strict matching requires stronger evidence before moving a note. Close
+          matches stay available for manual reattachment.
+        </p>
         <p>Reminders may arrive late while Chrome is closed or asleep.</p>
         <button
           onClick={() =>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 • Unreleased
+
+- Added Balanced and Strict anchor matching, row identity checks and recovery for small text edits.
+- Improved note placement in nested scrollers and on resized pages.
+- Added production browser tests with React, Vue and Angular fixtures.
+
 ## 1.1.0 • Chrome beta
 
 - Find recent notes in a redesigned dashboard with collection shortcuts, collapsible filters and colorful cards in both themes.

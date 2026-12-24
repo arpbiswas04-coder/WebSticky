@@ -129,10 +129,12 @@ Chrome may stop the worker between events. Records persist independently. The wo
 
 ## Intelligent anchoring
 
+**v1.2.0 in development** · Choose Balanced or Strict in Settings. Strict requires stronger evidence. Matching uses nearby headings, accessible names, list item keys and image or link destinations. Small edits to longer highlights can be recovered while keeping the original quote. If several targets look equally likely, use Reattach to choose one.
+
 ```mermaid
 flowchart TD
   N[Linked note] --> Q{Text quote?}
-  Q -->|Yes| T[Find exact occurrences and rank surrounding context]
+  Q -->|Yes| T[Try exact then bounded edit matching and rank context]
   Q -->|No| E[Collect ID, CSS, XPath and same-tag candidates]
   E --> R[Compare fingerprints and reject contradictory text]
   R --> D{Reliable winner?}
@@ -215,7 +217,7 @@ npm.cmd run verify
 npm.cmd run zip
 ```
 
-Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 11 unit tests, 8 DOM integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy and JSON merge. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
+Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 11 unit tests, 23 DOM integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy and JSON merge. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
 
 ## Performance
 

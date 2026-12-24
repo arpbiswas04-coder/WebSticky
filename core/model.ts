@@ -53,6 +53,16 @@ export const fingerprint = z.object({
   parent: str,
   near: str,
   attr: str,
+  name: str.optional(),
+  heading: str.optional(),
+  ancestry: str.optional(),
+  identity: str.optional(),
+  aria: str.optional(),
+  resource: str.optional(),
+  geometry: z.object({
+    width:num.nonnegative(),height:num.nonnegative(),
+    position:num.min(0).max(1),
+  }).optional(),
   x: num,
   y: num,
 });
@@ -86,6 +96,7 @@ export const settings = z.object({
   excluded: z.array(str),
   hidden: z.array(str),
   global: z.boolean(),
+  anchorThreshold: z.number().min(0.6).max(0.95).optional(),
 });
 export const defaults: z.infer<typeof settings> = {
   theme: "system",
@@ -101,6 +112,7 @@ export const defaults: z.infer<typeof settings> = {
   excluded: [],
   hidden: [],
   global: false,
+  anchorThreshold: 0.66,
 };
 export type Settings = typeof defaults;
 export const schema = z.object({

@@ -11,7 +11,16 @@ import {
   matches,
   type Note,
 } from "./model";
-import { indexText, print, resolve, unsafe, type Hit } from "./anchor";
+import { clipped, position, offsets } from "./position";
+import {
+  observedAttributes,
+  snapshot,
+  indexText,
+  print,
+  resolve,
+  unsafe,
+  type Hit,
+} from "./anchor";
 import { Editor } from "./Editor";
 import { SelectionBar } from "./SelectionBar";
 import css from "./overlay.css?inline";
@@ -58,7 +67,6 @@ export function mount() {
     highlightStyle.remove();
   }
   function Overlay() {
-    const reported = React.useRef(new Map<string, string>());
     const [expanded, expand] = useState<string[]>([]);
     const [data, set] = useState<State>({ notes: [], s: defaults }),
       [hits, setHits] = useState<Record<string, Hit>>({}),
@@ -78,10 +86,21 @@ export function mount() {
         hidden ||
         s.hidden.includes(clean(location.href)) ||
         s.mode === "hidden";
+    const route = React.useRef(location.href);
+    const request = React.useRef(0);
     async function refresh() {
       try {
+        const token = ++request.current;
+        if (route.current !== location.href) {
+          route.current = location.href;
+          select(null);
+          editHighlights([]);
+          point(null);
+          pick("");
+          expand([]);
+        }
         const d = await call("read");
-        if (stopped) return;
+        if (stopped || token !== request.current) return;
         set({
           s: d.s,
           notes: d.notes.filter(
@@ -104,8 +123,25 @@ export function mount() {
           chrome.storage.local.onChanged.removeListener(changed);
       };
     }, []);
+    // Editor saves and status writes do not change the matching inputs.
+    const matchingKey = React.useMemo(
+      () =>
+        JSON.stringify(
+          notes
+            .filter((n) => n.anchor)
+            .map((n) => [n.id, n.anchor, n.quote, n.color, n.unmarked]),
+        ),
+      [notes],
+    );
+    const latestNotes = React.useRef(notes);
+    latestNotes.current = notes;
     useEffect(() => {
-      if (invisible) return;
+      if (invisible) {
+        setHits({});
+        return;
+      }
+      const anchored = latestNotes.current.filter((n) => n.anchor);
+      const reported = new Map(anchored.map((n) => [n.id, n.status]));
       let timer = 0,
         raf = 0,
         late = 0;
@@ -120,27 +156,23 @@ export function mount() {
       function scan(wait = false) {
         resize.disconnect();
         resize.observe(document.body);
-        const index = notes.some((n) => n.quote) ? indexText() : undefined,
+        const scanData = snapshot(),
+          index = anchored.some((n) => n.quote)
+            ? indexText(scanData.eligible)
+            : undefined,
           result: Record<string, Hit> = {},
           groups: Range[][] = palette.map(() => []);
-        for (const n of notes)
-          if (n.anchor) {
-            const h = resolve(n, index);
-            if (wait && h.status === "Detached") h.status = "Waiting";
-            result[n.id] = h;
-            if (h.target) resize.observe(h.target);
-            if (h.range && !n.unmarked) groups[n.color]!.push(h.range);
-            if (
-              h.status !== "Waiting" &&
-              reported.current.get(n.id) !== h.status
-            ) {
-              reported.current.set(n.id, h.status);
-              if (h.status !== n.status)
-                void save(n, { status: h.status }).catch((e) =>
-                  info(String(e)),
-                );
-            }
+        for (const n of anchored) {
+          const h = resolve(n, index, s.anchorThreshold, scanData);
+          if (wait && h.status === "Detached") h.status = "Waiting";
+          result[n.id] = h;
+          if (h.target) resize.observe(h.target);
+          if (h.range && !n.unmarked) groups[n.color]!.push(h.range);
+          if (h.status !== "Waiting" && reported.get(n.id) !== h.status) {
+            reported.set(n.id, h.status);
+            void save(n, { status: h.status }).catch((e) => info(String(e)));
           }
+        }
         if (CSS.highlights)
           groups.forEach((r, i) => {
             if (r.length) {
@@ -153,21 +185,44 @@ export function mount() {
         if (wait && Object.values(result).some((h) => h.status === "Waiting"))
           late = window.setTimeout(() => scan(), 1100);
       }
-      const mo = new MutationObserver(() => {
-        clearTimeout(timer);
-        timer = window.setTimeout(() => scan(), 220);
+      function schedule() {
+        // Coalesce bursts without starving a continuously changing feed.
+        if (!timer)
+          timer = window.setTimeout(() => {
+            timer = 0;
+            scan();
+          }, 180);
+      }
+      const mo = new MutationObserver((records) => {
+        if (
+          records.some(
+            (r) =>
+              r.type === "attributes" ||
+              !(
+                r.target instanceof Element ? r.target : r.target.parentElement
+              )?.closest(unsafe),
+          )
+        )
+          schedule();
+        else layout();
       });
+      const resized = () => {
+        layout();
+        if (anchored.length) schedule();
+      };
       scan(true);
-      if (notes.some((n) => n.anchor))
+      if (anchored.length) {
         mo.observe(document.body, {
           subtree: true,
           childList: true,
           characterData: true,
           attributes: true,
-          attributeFilter: ["id", "class", "src", "href"],
+          attributeFilter: observedAttributes,
         });
+        document.addEventListener("load", resized, true);
+      }
       window.addEventListener("scroll", layout, true);
-      window.addEventListener("resize", layout);
+      window.addEventListener("resize", resized);
       return () => {
         clearTimeout(timer);
         clearTimeout(late);
@@ -176,14 +231,18 @@ export function mount() {
         mo.disconnect();
         clear();
         window.removeEventListener("scroll", layout, true);
-        window.removeEventListener("resize", layout);
+        window.removeEventListener("resize", resized);
+        document.removeEventListener("load", resized, true);
       };
-    }, [notes, invisible]);
+    }, [matchingKey, invisible, s.anchorThreshold]);
     function add(p: Partial<Note>) {
       const n = create(location.href, document.title, s);
-      void save({ ...n, y: n.y + (n.pin ? 0 : scrollY), ...p }).catch((e) =>
-        info(String(e)),
-      );
+      void save({
+        ...n,
+        x: n.x + (n.pin ? 0 : scrollX),
+        y: n.y + (n.pin ? 0 : scrollY),
+        ...p,
+      }).catch((e) => info(String(e)));
     }
     function annotate(r: Range, highlight: boolean, c = color) {
       const q = indexText().capture(r);
@@ -227,7 +286,7 @@ export function mount() {
           if (n) {
             const t = hits[n.id]?.target;
             if (t) t.scrollIntoView({ block: "center" });
-            else if (!n.pin) scrollTo(0, n.y - 80);
+            else if (!n.pin) scrollTo(n.x - 80, n.y - 80);
             shadow
               .getElementById(n.id)
               ?.animate([{ opacity: 0.25 }, { opacity: 1 }], {
@@ -316,9 +375,12 @@ export function mount() {
         e.stopImmediatePropagation();
         if (e.type !== "click" || !(e.target instanceof Element)) return;
         if (mode === "new")
-          add({ x: e.clientX, y: e.clientY + (s.pin ? 0 : scrollY) });
+          add({
+            x: e.clientX + (s.pin ? 0 : scrollX),
+            y: e.clientY + (s.pin ? 0 : scrollY),
+          });
         else {
-          if (e.target.closest(unsafe)) return;
+          if (!snapshot().eligible(e.target)) return;
           const p = {
             anchor: print(e.target),
             quote: null,
@@ -513,15 +575,8 @@ export function mount() {
               n.mini || (s.mode === "markers" && !expanded.includes(n.id)),
             w = mini ? 36 : Math.min(innerWidth, n.width),
             height = mini ? 36 : Math.min(innerHeight, n.height);
-          const left = clamp(n.x + (b && !n.pin ? b.right : 0), innerWidth - w),
-            top =
-              n.anchor && !n.pin
-                ? b
-                  ? b.top + n.y
-                  : 60
-                : n.pin
-                  ? clamp(n.y, innerHeight - height)
-                  : n.y - scrollY;
+          const { left, top } = position(n, b, w, height);
+          const outside = !!(b && h?.target && !n.pin && clipped(h.target, b));
           function drag(e: React.PointerEvent, size = false) {
             const el = shadow.getElementById(n.id)!;
             const x = e.clientX,
@@ -541,10 +596,7 @@ export function mount() {
               const xx = clamp(left + dx, innerWidth - w),
                 yy = clamp(top + dy, innerHeight - 36);
               Object.assign(el.style, { left: xx + "px", top: yy + "px" });
-              return {
-                x: xx - (n.pin ? 0 : b?.right || 0),
-                y: yy - (n.pin ? 0 : b?.top || 0) + (n.pin || b ? 0 : scrollY),
-              };
+              return offsets(n.pin, b, xx, yy);
             }
             window.addEventListener("pointermove", change);
             window.addEventListener(
@@ -561,7 +613,13 @@ export function mount() {
               id={n.id}
               key={n.id}
               className="float"
-              style={{ left, top, width: w, height }}
+              style={{
+                left,
+                top,
+                width: w,
+                height,
+                visibility: outside ? "hidden" : undefined,
+              }}
             >
               {mini ? (
                 <button
@@ -585,6 +643,7 @@ export function mount() {
                   )}
                   <Editor
                     n={n}
+                    pinPosition={(pin) => offsets(pin, b, left, top)}
                     move={(e) => drag(e)}
                     resize={(e) => drag(e, true)}
                     attach={() => pick(n.id)}

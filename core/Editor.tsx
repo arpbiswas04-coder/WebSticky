@@ -120,12 +120,14 @@ export function Editor({
   close,
   move,
   resize,
+  pinPosition,
   attach,
 }: {
   n: Note;
   close?: () => void;
   move?: (e: React.PointerEvent) => void;
   resize?: (e: React.PointerEvent) => void;
+  pinPosition?: (pin: boolean) => Pick<Note, "x" | "y">;
   attach?: () => void;
 }) {
   const [state, status] = useState("Saved"),
@@ -288,7 +290,7 @@ export function Editor({
             update(
               {
                 pin: !n.pin,
-                y: n.y + (move && !n.anchor ? (n.pin ? scrollY : -scrollY) : 0),
+                ...pinPosition?.(!n.pin),
               },
               true,
             )
@@ -554,8 +556,8 @@ export function Editor({
                       quote: null,
                       highlight: false,
                       status: "Attached",
-                      x: 60,
-                      y: 100,
+                      x: 60 + (move && !n.pin ? scrollX : 0),
+                      y: 100 + (move && !n.pin ? scrollY : 0),
                     },
                     true,
                   )

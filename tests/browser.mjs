@@ -1,3 +1,4 @@
+import { checkAnchors } from "./anchoring.mjs";
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= resolve(".venv/playwright");
 const { chromium } = await import("playwright");
 import { createServer } from "node:http";
@@ -420,6 +421,7 @@ try {
       (n) => !n.highlight && n.quote?.exact === selected,
     ),
   );
+  await checkAnchors(ctx, w, url, rpc);
   await rpc("settings", { theme: "light" });
   await d.bringToFront();
   await Promise.all([
