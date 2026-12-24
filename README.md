@@ -51,8 +51,8 @@ Screenshots use a local test article and fictional data. The popup and panel wer
 
 ### Ready-to-use extension
 
-1. On this repository's GitHub page, open **Releases**. Look for the latest WebSticky Chrome package, including pre-releases while the project is in beta. If no package is available, use the source build below.
-2. Under **Assets**, download **WebSticky-v1.0.0-chrome.zip** for version 1.0.0. GitHub's automatic **Source code (zip)** contains development files and needs a build.
+1. On this repository's GitHub page, open [Releases](https://github.com/arpbiswas04-coder/WebSticky/releases). Look for the latest WebSticky Chrome package, including pre-releases while the project is in beta. If no package is available, use the source build below.
+2. Under **Assets**, download [WebSticky-v1.0.0-chrome.zip](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.0.0/WebSticky-v1.0.0-chrome.zip) from the [verified 1.0.0 beta release](https://github.com/arpbiswas04-coder/WebSticky/releases/tag/v1.0.0). GitHub's automatic **Source code (zip)** contains development files and needs a build.
 3. Extract the package to a permanent folder. Keep it there while Chrome uses it. No Node.js installation is needed.
 4. In desktop Chrome open `chrome://extensions`, enable **Developer mode**, then select **Load unpacked**.
 5. Select the extracted folder containing `manifest.json`. Open Chrome's extensions menu and pin WebSticky.
