@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskList, TaskItem } from "@tiptap/extension-list";
 import purify from "dompurify";
 import {
+  Palette,
+  Check,
   Bold,
   Italic,
   Underline,
@@ -21,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { save } from "./api";
-import { palette, type Note } from "./model";
+import { colorOrder, colorNames, palette, type Note } from "./model";
 export function Colors({
   value,
   set,
@@ -31,17 +33,15 @@ export function Colors({
 }) {
   return (
     <div className="row">
-      {palette.map((c, i) => (
+      {colorOrder.map((i) => (
         <button
-          key={c}
-          aria-label={
-            ["Yellow", "Green", "Blue", "Pink", "Purple", "Orange", "Neutral"][
-              i
-            ]
-          }
+          key={i}
+          title={colorNames[i]}
+          aria-label={colorNames[i]}
+          aria-pressed={value === i}
           className="dot"
           style={{
-            background: c,
+            background: palette[i],
             outline: value === i ? "2px solid currentColor" : "",
           }}
           onClick={() => set(i)}
@@ -78,6 +78,43 @@ export function safe(html: string) {
     ALLOWED_URI_REGEXP: /^https?:\/\//i,
   });
 }
+const tools = [
+  { icon: Bold, label: "Bold", mark: "bold", command: "toggleBold" },
+  { icon: Italic, label: "Italic", mark: "italic", command: "toggleItalic" },
+  {
+    icon: Underline,
+    label: "Underline",
+    mark: "underline",
+    command: "toggleUnderline",
+  },
+  {
+    icon: Strikethrough,
+    label: "Strike",
+    mark: "strike",
+    command: "toggleStrike",
+  },
+  {
+    icon: List,
+    label: "Bullets",
+    mark: "bulletList",
+    command: "toggleBulletList",
+  },
+  {
+    icon: ListOrdered,
+    label: "Numbered",
+    mark: "orderedList",
+    command: "toggleOrderedList",
+  },
+  {
+    icon: ListChecks,
+    label: "Checklist",
+    mark: "taskList",
+    command: "toggleTaskList",
+  },
+  { icon: Link, label: "Link", mark: "link", command: "link" },
+  { icon: Undo, label: "Undo", mark: null, command: "undo" },
+  { icon: Redo, label: "Redo", mark: null, command: "redo" },
+] as const;
 export function Editor({
   n,
   close,
@@ -92,7 +129,10 @@ export function Editor({
   attach?: () => void;
 }) {
   const [state, status] = useState("Saved"),
-    [menu, show] = useState(false),
+    [panel, setPanel] = useState<
+      "write" | "style" | "details" | "format" | "link"
+    >("write"),
+    [address, setAddress] = useState(""),
     [title, setTitle] = useState(n.title);
   const pending = useRef<Partial<Note>>({}),
     timer = useRef<number>(0);
@@ -129,7 +169,7 @@ export function Editor({
     editorProps: {
       attributes: { "aria-label": "Note body", role: "textbox" },
       transformPastedHTML: safe,
-      handleClick: (_, pos, e) => {
+      handleClick: (_, _pos, e) => {
         const link = (e.target as Element).closest("a");
         if (link && /^https?:\/\//i.test(link.href)) {
           window.open(link.href, "_blank", "noopener,noreferrer");
@@ -160,47 +200,39 @@ export function Editor({
       document.removeEventListener("visibilitychange", flush);
     };
   }, []);
-  const tools = [
-    Bold,
-    Italic,
-    Underline,
-    Strikethrough,
-    List,
-    ListOrdered,
-    ListChecks,
-    Link,
-    Undo,
-    Redo,
-  ];
-  function format(i: number) {
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: e }) =>
+      tools.map(({ mark }) => (mark ? !!e?.isActive(mark) : undefined)),
+  });
+  const menu = panel === "details",
+    styling = panel === "style";
+  function resume() {
+    setPanel("write");
+    editor?.commands.focus();
+  }
+  function format(command: (typeof tools)[number]["command"]) {
     if (!editor) return;
-    const c = editor.chain().focus();
-    [
-      () => c.toggleBold(),
-      () => c.toggleItalic(),
-      () => c.toggleUnderline(),
-      () => c.toggleStrike(),
-      () => c.toggleBulletList(),
-      () => c.toggleOrderedList(),
-      () => c.toggleTaskList(),
-      () => {
-        const href = prompt("Link • https://", "https://");
-        return href && /^https?:\/\//i.test(href)
-          ? c.setLink({ href })
-          : c.unsetLink();
-      },
-      () => c.undo(),
-      () => c.redo(),
-    ][i]!().run();
+    if (command === "link") {
+      setAddress(editor.getAttributes("link").href || "");
+      setPanel("link");
+      return;
+    }
+    editor.chain().focus()[command]().run();
   }
   return (
     <div
       className="paper"
+      data-face={n.face}
+      data-size={n.size}
+      data-sheet={n.sheet}
       style={{ background: palette[n.color] }}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          if (menu) show(false);
-          else close?.();
+          if (panel !== "write") {
+            e.preventDefault();
+            resume();
+          } else close?.();
         }
       }}
       onBlur={flush}
@@ -233,7 +265,14 @@ export function Editor({
           </button>
         )}
         <input
-          placeholder="Untitled"
+          placeholder="Title"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              setPanel("write");
+              editor?.commands.focus("start");
+            }
+          }}
           aria-label="Title"
           value={title}
           onChange={(e) => {
@@ -242,6 +281,7 @@ export function Editor({
           }}
         />
         <button
+          title={n.pin ? "Unpin" : "Pin"}
           aria-label="Pin"
           aria-pressed={n.pin}
           onClick={() =>
@@ -256,46 +296,146 @@ export function Editor({
         >
           <Pin />
         </button>
-        <button aria-label="More" onClick={() => show(!menu)}>
+        <button
+          title="Note details and actions"
+          aria-label="More"
+          aria-pressed={menu}
+          onClick={() => {
+            setPanel(menu ? "write" : "details");
+          }}
+        >
           <Ellipsis />
         </button>
         <button
+          title={close ? "Close" : "Minimize"}
           aria-label={close ? "Close" : "Minimize"}
           onClick={() => (close ? close() : update({ mini: true }, true))}
         >
           {close ? <X /> : <Minus />}
         </button>
       </div>
-      <div className="row tools">
-        {tools.map((I, i) => (
-          <button
-            key={i}
-            aria-label={
-              [
-                "Bold",
-                "Italic",
-                "Underline",
-                "Strike",
-                "Bullets",
-                "Numbered",
-                "Checklist",
-                "Link",
-                "Undo",
-                "Redo",
-              ][i]
+      {panel === "format" && (
+        <div className="row tools">
+          {tools.map(({ icon: I, label, command }, i) => (
+            <button
+              key={i}
+              title={label}
+              aria-label={label}
+              aria-pressed={active?.[i]}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => format(command)}
+            >
+              <I />
+            </button>
+          ))}
+        </div>
+      )}
+      {panel === "link" && (
+        <form
+          className="row linkForm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!editor) return;
+            const href = address.trim();
+            if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) return;
+            const chain = editor.chain().focus().extendMarkRange("link");
+            if (editor.state.selection.empty && !editor.isActive("link"))
+              chain
+                .insertContent({
+                  type: "text",
+                  text: href,
+                  marks: [{ type: "link", attrs: { href } }],
+                })
+                .run();
+            else {
+              chain.setLink({ href }).run();
+              // Leave the cursor in the linked paragraph, even after Select All.
+              editor.commands.setTextSelection(editor.state.selection.to);
             }
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => format(i)}
-          >
-            <I />
+            resume();
+          }}
+        >
+          <input
+            type="url"
+            required
+            autoFocus
+            aria-label="Link URL"
+            placeholder="https://"
+            pattern="https?://.+"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+          />
+          <button title="Apply link">
+            <Check />
           </button>
-        ))}
-      </div>
-      {menu ? (
+          {editor?.isActive("link") && (
+            <button
+              type="button"
+              onClick={() => {
+                editor
+                  ?.chain()
+                  .focus()
+                  .extendMarkRange("link")
+                  .unsetLink()
+                  .run();
+                resume();
+              }}
+            >
+              Unlink
+            </button>
+          )}
+          <button type="button" title="Cancel" onClick={resume}>
+            <X />
+          </button>
+        </form>
+      )}
+      <EditorContent
+        hidden={menu || styling}
+        className="scroll writing"
+        editor={editor}
+      />
+      {styling && (
+        <div className="scroll styles">
+          <Colors value={n.color} set={(color) => update({ color }, true)} />
+          {(["face", "size", "sheet"] as const).map((key, i) => (
+            <div
+              className="choices"
+              role="group"
+              aria-label={["Typeface", "Text size", "Paper"][i]}
+              key={key}
+            >
+              {[
+                ["Modern", "Serif", "Mono", "Handwritten"],
+                ["Small", "Medium", "Large"],
+                ["Plain", "Ruled", "Dots", "Grid"],
+              ][i]!.map((value, j) => (
+                <button
+                  key={value}
+                  title={value}
+                  aria-label={value}
+                  data-choice={value}
+                  aria-pressed={
+                    (n[key] ?? ["Modern", "Medium", "Plain"][i]) === value
+                  }
+                  onClick={() => update({ [key]: value }, true)}
+                >
+                  {key === "face"
+                    ? ["Sans", "Serif", "Mono", "Script"][j]
+                    : key === "size"
+                      ? "Aa"
+                      : value}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      {menu && (
         <div className="scroll fields">
           <label>
             Tags
             <input
+              placeholder="Separate with commas"
               defaultValue={n.tags.join(", ")}
               onChange={(e) =>
                 update({
@@ -458,16 +598,55 @@ export function Editor({
             Delete
           </button>
         </div>
-      ) : (
-        <EditorContent className="scroll" editor={editor} />
       )}
       <div className="row foot">
-        <Colors value={n.color} set={(color) => update({ color }, true)} />
-        <button onClick={flush} role="status">
-          {state}
+        {menu || styling ? (
+          <button className="done" onClick={resume}>
+            <Check />
+            Back to writing
+          </button>
+        ) : (
+          <>
+            <button
+              className="formatButton"
+              title="Format text"
+              aria-label="Format text"
+              aria-pressed={panel === "format"}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setPanel(panel === "format" ? "write" : "format")}
+            >
+              Aa
+            </button>
+            <button
+              title="Checklist"
+              aria-label="Toggle checklist"
+              aria-pressed={editor?.isActive("taskList")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => format("toggleTaskList")}
+            >
+              <ListChecks />
+            </button>
+            <button
+              title="Note style"
+              aria-label="Note style"
+              onClick={() => setPanel("style")}
+            >
+              <Palette />
+            </button>
+          </>
+        )}
+        <button onClick={flush} role="status" title={state}>
+          {state === "Saved" ? (
+            <>
+              <Check /> Saved
+            </>
+          ) : (
+            state
+          )}
         </button>
         {resize && (
           <button
+            title="Resize with arrow keys"
             aria-label="Resize"
             onPointerDown={resize}
             className="resize"

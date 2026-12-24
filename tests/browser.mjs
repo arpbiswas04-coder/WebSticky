@@ -96,26 +96,85 @@ try {
   await title().fill("Mountain trail");
   await p.locator(".tiptap").fill("Follow the yellow signs");
   await wait();
-  await p.getByLabel("Green", { exact: true }).click();
+  await p.getByLabel("Format text").click();
+  await p.getByLabel("Bold", { exact: true }).click();
+  await p.locator('.tools [aria-label="Bold"][aria-pressed=true]').waitFor();
+  await p.getByLabel("Bold", { exact: true }).click();
+  await shot(p, "formatting");
+  await p.locator(".tiptap").press("Control+a");
+  await p.getByLabel("Link", { exact: true }).click();
+  await p.getByLabel("Link URL").fill("https://example.com/trail");
+  await p.getByLabel("Link URL").press("Enter");
+  await p.locator('.tiptap a[href="https://example.com/trail"]').waitFor();
+  await p.getByLabel("Toggle checklist").click();
+  await p.locator(".tiptap input[type=checkbox]").waitFor();
+  await p.getByLabel("Toggle checklist").click();
+  await p
+    .locator(".tiptap input[type=checkbox]")
+    .waitFor({ state: "detached" });
+  await wait();
+  await p.getByLabel("Note style").click();
+  await p.getByLabel("Mint", { exact: true }).click();
+  await p.getByRole("button", { name: "Serif", exact: true }).click();
+  await p.getByRole("button", { name: "Large", exact: true }).click();
+  await p.getByRole("button", { name: "Ruled", exact: true }).click();
+  await wait();
+  await shot(p, "customize");
+  assert.ok(
+    await p
+      .locator(".styles")
+      .evaluate((el) => el.scrollHeight <= el.clientHeight),
+    "Style controls clipped",
+  );
+  await p.getByText("Back to writing").click();
+  await drag("Resize", -44, -61);
+  await wait();
+  await p.getByLabel("Format text").click();
+  assert.ok(
+    await p
+      .locator(".tools")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  );
+  await shot(p, "compact");
+  await p.getByLabel("Note style").click();
+  assert.ok(
+    await p
+      .locator(".styles")
+      .evaluate(
+        (el) =>
+          el.scrollHeight <= el.clientHeight &&
+          el.scrollWidth <= el.clientWidth,
+      ),
+  );
+  await p.getByText("Back to writing").click();
+  await drag("Resize", 44, 61);
   await wait();
   await drag("Move", 65, 42);
   await drag("Resize", 60, 42);
   await shot(p, "floating");
   const saved = (await rpc("read")).notes[0];
   assert.equal(saved.color, 1);
+  assert.deepEqual(
+    [saved.face, saved.size, saved.sheet],
+    ["Serif", "Large", "Ruled"],
+  );
   assert.equal(saved.x, 555);
   assert.equal(saved.width, 364);
   assert.match(saved.plain, /yellow/);
   await p.reload();
   await title().waitFor();
+  await p
+    .locator('.paper[data-sheet="Ruled"][data-size="Large"][data-face="Serif"]')
+    .waitFor();
   assert.equal(await title().inputValue(), saved.title);
   await p.close();
   await open();
   assert.equal(await title().inputValue(), saved.title);
   await ctx.close();
   await launch();
-  console.log(
-    await w.evaluate(() => chrome.scripting.getRegisteredContentScripts()),
+  assert.ok(
+    (await w.evaluate(() => chrome.scripting.getRegisteredContentScripts()))
+      .length,
   );
   await open();
   assert.equal(await title().inputValue(), saved.title);
@@ -147,16 +206,48 @@ try {
   assert.equal((await linked()).anchor.tag, "button");
   await p.locator("h1").dblclick({ position: { x: 22, y: 23 } });
   await p.getByText("Highlight", { exact: true }).waitFor();
+  const toolbar = p.locator(".selectionBar");
+  const selectedText = await p.evaluate(() => getSelection().toString());
+  await toolbar.getByLabel("Lavender", { exact: true }).click();
+  assert.equal(await p.evaluate(() => getSelection().toString()), selectedText);
+  await toolbar.locator('[aria-label="Lavender"][aria-pressed=true]').waitFor();
   await shot(p, "toolbar");
+  await p.setViewportSize({ width: 360, height: 640 });
+  await wait();
+  assert.ok(
+    await toolbar.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return (
+        box.left >= 0 &&
+        box.right <= innerWidth &&
+        el.scrollWidth <= el.clientWidth
+      );
+    }),
+  );
+  await shot(p, "toolbar-narrow");
+  await p.keyboard.press("Escape");
+  await toolbar.waitFor({ state: "detached" });
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.locator("h1").dblclick({ position: { x: 22, y: 23 } });
+  await toolbar.getByLabel("Lavender", { exact: true }).click();
   await p.getByText("Highlight", { exact: true }).click();
   await wait();
+  assert.equal((await rpc("read")).notes.find((n) => n.quote).color, 4);
   await p.reload();
   await wait();
-  console.log(
-    (await rpc("read")).notes.map((n) => [n.quote, n.status]),
-    await p.evaluate(() => CSS.highlights.size),
-  );
+
   await shot(p, "highlight");
+  const original = (await rpc("read")).notes.find((n) => n.quote);
+  const mark = () => p.locator("h1").click({ position: { x: 22, y: 23 } });
+  await mark();
+  await toolbar.getByLabel("Coral", { exact: true }).click();
+  await toolbar.locator('[aria-label="Coral"][aria-pressed=true]').waitFor();
+  await shot(p, "edit-highlight");
+  await toolbar.getByLabel("Remove highlight").click();
+  await wait();
+  assert.ok((await rpc("read")).notes.find((n) => n.id === original.id).trash);
+  await rpc("save", { id: original.id, patch: { trash: 0 } });
+  await wait();
   assert(
     await w.evaluate(
       async (url) =>
@@ -169,14 +260,63 @@ try {
       url,
     ),
   );
+  await mark();
+  await toolbar.getByText("Add note").click();
+  const attached = p.locator('section[id="' + original.id + '"] .tiptap');
+  await attached.fill("Keep this note");
+  await wait();
+  await mark();
+  await toolbar.getByText("Open note").waitFor();
+  await toolbar.getByLabel("Remove highlight").click();
+  await wait();
+  const kept = (await rpc("read")).notes.find((n) => n.id === original.id);
+  assert.equal(kept.plain, "Keep this note");
+  assert.equal(kept.unmarked, true);
+  assert.equal(kept.color, 5);
+  await rpc("save", {
+    id: original.id,
+    patch: { highlight: true, unmarked: false, plain: "", html: "" },
+  });
+  await wait();
   await p.evaluate(() => history.pushState({}, "", "/other"));
   await wait();
   assert.equal(await p.locator(".float").count(), 0);
   await p.goBack();
   await wait();
   await d.bringToFront();
+  for (const n of (await rpc("read")).notes) {
+    if (n.anchor)
+      await rpc("save", { id: n.id, patch: { color: n.quote ? 5 : 7 } });
+  }
+  await wait();
+  await d.evaluate(() => document.fonts.ready.then(() => true));
   await shot(d, "dashboard");
+  const papers = () =>
+    d
+      .locator(".card")
+      .evaluateAll((cards) =>
+        cards.map((c) => getComputedStyle(c).backgroundColor).sort(),
+      );
+  const lightPapers = await papers();
+  assert.ok(
+    await d
+      .locator(".card")
+      .first()
+      .evaluate(
+        (el) => getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)",
+      ),
+    "Missing card background",
+  );
+  await rpc("settings", { theme: "dark" });
+  await wait();
+  await shot(d, "dashboard-dark");
+  assert.deepEqual(await papers(), lightPapers);
   await d.getByLabel("Switch view").click();
+  await d.getByLabel("Filters", { exact: true }).click();
+  await d.getByLabel("color", { exact: true }).selectOption("1");
+  assert.equal(await d.locator(".card").count(), 1);
+  await d.locator(".results button").click();
+  await d.getByLabel("Filters", { exact: true }).click();
   await shot(d, "list");
   await d.getByPlaceholder("Search your notebook").fill("yellow");
   await d.getByText("Mountain trail").click();
@@ -188,14 +328,22 @@ try {
   await shot(d, "reminder");
   assert(await w.evaluate((id) => chrome.alarms.get("n:" + id), saved.id));
   await d.getByLabel("Close", { exact: true }).click();
-  assert.equal(await p.locator("section[id=\""+saved.id+"\"] input[aria-label=Title]").inputValue(), "Revised");
+  assert.equal(
+    await p
+      .locator('section[id="' + saved.id + '"] input[aria-label=Title]')
+      .inputValue(),
+    "Revised",
+  );
+  await d.getByLabel("Note actions").first().click();
   await d.getByRole("button", { name: "Archive", exact: true }).last().click();
   await d.locator("nav").getByText("Archive").click();
+  await d.getByLabel("Note actions").first().click();
   await d.getByText("Restore").click();
   await wait();
   const patch = (patch) => rpc("save", { id: saved.id, patch });
   await patch({ trash: Date.now() });
   await d.locator("nav").getByText("Trash").click();
+  await d.getByLabel("Note actions").first().click();
   await d.getByText("Restore").click();
   await wait();
   const notes = (await rpc("read")).notes;
@@ -221,13 +369,11 @@ try {
   );
   assert.equal(exported.notes.length, 3);
   d.once("dialog", (dialog) => dialog.accept("MERGE"));
-  await d
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "notes.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(exported)),
-    });
+  await d.locator("input[type=file]").setInputFiles({
+    name: "notes.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(exported)),
+  });
   await d.getByText(/3 existing IDs skipped/).waitFor();
   await p.locator("button").first().click();
   assert.equal(await p.locator("button").first().innerText(), "123");
@@ -240,6 +386,12 @@ try {
     await a.goto(base + "/" + name + ".html");
     await wait();
     await shot(a, name);
+    assert.ok(
+      await a.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      name + " overflow",
+    );
     if (name !== "onboarding") {
       await p.bringToFront();
       await a.reload();
@@ -253,6 +405,21 @@ try {
       }
     }
   }
+  // Check the separate popup action for annotating an existing selection.
+  const popup = await ctx.newPage();
+  await p.bringToFront();
+  await p.locator("h1").dblclick({ position: { x: 190, y: 23 } });
+  await toolbar.waitFor();
+  const selected = await p.evaluate(() => getSelection().toString());
+  assert.ok(selected.trim());
+  await popup.goto(base + "/popup.html");
+  await popup.getByText("Text note", { exact: true }).click();
+  await wait();
+  assert.ok(
+    (await rpc("read")).notes.some(
+      (n) => !n.highlight && n.quote?.exact === selected,
+    ),
+  );
   await rpc("settings", { theme: "light" });
   await d.bringToFront();
   await Promise.all([

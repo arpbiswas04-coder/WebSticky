@@ -1,3 +1,4 @@
+import { savedHosts } from "../core/api";
 import { it, expect } from "vitest";
 import {
   clean,
@@ -43,4 +44,32 @@ it("round trips 1000 records", () => {
   expect(backup(JSON.parse(JSON.stringify({ version: 1, notes })))).toEqual(
     notes,
   );
+});
+
+it("restores only exact HTTP and HTTPS site grants", () => {
+  const site = "https://example.org/*";
+  expect(
+    savedHosts([
+      site,
+      site,
+      17,
+      null,
+      "https://*/*",
+      "file:///*",
+      "https://*.example.org/*",
+      "bad",
+    ]),
+  ).toEqual([site]);
+  expect(savedHosts({})).toEqual([]);
+});
+it("rejects invalid saved appearance fields", () => {
+  for (const patch of [
+    { face: "Unknown" },
+    { size: 3 },
+    { sheet: "Invalid" },
+    { color: 9 },
+    { unmarked: "no" },
+  ]) {
+    expect(() => migrate({ ...n, ...patch })).toThrow();
+  }
 });

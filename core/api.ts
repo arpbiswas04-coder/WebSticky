@@ -13,5 +13,25 @@ export const dashboard = (hash = "") =>
     url: chrome.runtime.getURL("dashboard.html") + "#" + hash,
   });
 export function pattern(url: string) {
-  return new URL(url).protocol + "//" + new URL(url).hostname + "/*";
+  const { protocol, hostname } = new URL(url);
+  if (!["http:", "https:"].includes(protocol) || hostname.includes("*"))
+    throw Error("Unsupported site");
+  return protocol + "//" + hostname + "/*";
+}
+
+export function savedHosts(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [
+    ...new Set(
+      value.filter((item): item is string => {
+        if (typeof item !== "string" || item.indexOf("*") !== item.length - 1)
+          return false;
+        try {
+          return pattern(item) === item;
+        } catch {
+          return false;
+        }
+      }),
+    ),
+  ];
 }

@@ -2,6 +2,14 @@
 import { createRoot } from "react-dom/client";
 import {
   Plus,
+  Pencil,
+  Ellipsis,
+  Archive,
+  Trash2,
+  SlidersHorizontal,
+  Folder,
+  ShieldCheck,
+  X,
   MousePointer2,
   Highlighter,
   PanelRight,
@@ -19,12 +27,17 @@ import {
   defaults,
   create,
   palette,
+  colorOrder,
+  colorNames,
   search,
   matches,
   type Note,
 } from "./model";
 import { Editor } from "./Editor";
 import { Preferences, download } from "./Preferences";
+import "@fontsource/poppins/latin-400.css";
+import "@fontsource/poppins/latin-500.css";
+import "@fontsource/poppins/latin-600.css";
 import "./style.css";
 const page = location.pathname.slice(1).split(".")[0],
   panel = page === "sidepanel",
@@ -33,7 +46,7 @@ const page = location.pathname.slice(1).split(".")[0],
 const logo = (
   <div className="brand row">
     <img width="32" src="/icon/48.png" />
-    WebSticky
+    WebSticky.
   </div>
 );
 const nav = panel
@@ -60,6 +73,7 @@ function App() {
     ),
     [id, edit] = useState(location.hash.slice(1)),
     [query, find] = useState(""),
+    [expanded, expand] = useState(false),
     [list, flip] = useState(false),
     [filter, set] = useState<Record<string, string>>({}),
     [sort, order] = useState("updated"),
@@ -74,26 +88,43 @@ function App() {
         currentWindow: true,
       });
       target(t);
-      if (t?.url?.startsWith("http")) {
+      if (popup && t?.url?.startsWith("http")) {
         const site = pattern(t.url);
         access(
           (await chrome.scripting.getRegisteredContentScripts()).some((r) =>
             r.matches?.includes(site),
           ) && (await chrome.permissions.contains({ origins: [site] })),
         );
-      }
+      } else access(false);
     }
   }
   useEffect(() => {
     void load();
     const update = () => void load();
     chrome.storage.local.onChanged.addListener(update);
-    chrome.tabs.onActivated.addListener(update);
-    chrome.tabs.onUpdated.addListener(update);
-    window.addEventListener("unhandledrejection", (e) =>
-      warn(String(e.reason)),
-    );
-    if (demo) void import("./Overlay").then((m) => m.mount());
+    const onTabUpdate = (
+      _id: number,
+      change: { url?: string; status?: string },
+      tab: chrome.tabs.Tab,
+    ) => {
+      if (tab.active && (change.url || change.status === "complete")) update();
+    };
+    if (panel || popup) {
+      chrome.tabs.onActivated.addListener(update);
+      chrome.tabs.onUpdated.addListener(onTabUpdate);
+    }
+    const report = (e: PromiseRejectionEvent) => warn(String(e.reason));
+    window.addEventListener("unhandledrejection", report);
+    const mounted = demo
+      ? import("./Overlay").then((m) => m.mount())
+      : undefined;
+    return () => {
+      chrome.storage.local.onChanged.removeListener(update);
+      chrome.tabs.onActivated.removeListener(update);
+      chrome.tabs.onUpdated.removeListener(onTabUpdate);
+      window.removeEventListener("unhandledrejection", report);
+      void mounted?.then((dispose) => dispose());
+    };
   }, []);
   const url = tab?.url || "",
     supported =
@@ -109,8 +140,14 @@ function App() {
     here = active.filter(
       (n) => supported && n.scope === "page" && matches(n, url, s),
     ),
-    site = active.filter((n) => n.origin === origin),
-    origins = [...new Set(active.map((n) => n.origin))];
+    site = active.filter((n) => n.scope !== "global" && n.origin === origin),
+    origins = [
+      ...new Set(
+        active
+          .filter((n) => n.scope !== "global" && n.origin.startsWith("http"))
+          .map((n) => n.origin),
+      ),
+    ];
   async function command(action: string) {
     try {
       await chrome.tabs.sendMessage(tab!.id!, { action });
@@ -119,14 +156,14 @@ function App() {
       warn("Unavailable here. Reload the website after enabling access.");
     }
   }
-  async function make(scope: Note["scope"]) {
+  async function make(scope: Note["scope"], color = s.color) {
     const n = create(
       supported ? url : chrome.runtime.getURL("dashboard.html"),
       tab?.title || "Notebook",
       s,
       scope,
     );
-    await save(n);
+    await save({ ...n, color });
     edit(n.id);
   }
   async function jump(n: Note, action = "jump") {
@@ -145,6 +182,19 @@ function App() {
     }
     warn("Enable access on that website first.");
   }
+  const swatches = (
+    <div className="swatches">
+      {colorOrder.slice(0, 6).map((i) => (
+        <button
+          key={i}
+          title={(popup ? "Default color: " : "New note: ") + colorNames[i]}
+          aria-pressed={popup ? s.color === i : undefined}
+          style={{ background: palette[i] }}
+          onClick={() => (popup ? configure({ color: i }) : make("global", i))}
+        />
+      ))}
+    </div>
+  );
   const banner = error && (
     <button role="alert" onClick={() => warn("")}>
       {error} ×
@@ -152,64 +202,78 @@ function App() {
   );
   if (page === "onboarding" || demo)
     return (
-      <main className="welcome">
-        {logo}
-        <h1>
-          {demo
-            ? "A place to experiment"
-            : "Make the internet your personal notebook."}
-        </h1>
-        {demo ? (
-          <>
-            <p>
-              Try selecting this sentence to leave a highlight, or attach a note
-              to the card below.
-            </p>
-            <div className="box">
-              <h2>Saturday at the botanical garden</h2>
+      <main className="welcome" data-theme={s.theme}>
+        <section>
+          {logo}
+          <h1>
+            {demo
+              ? "A place to experiment"
+              : "Make the internet your personal notebook."}
+          </h1>
+          {demo ? (
+            <>
               <p>
-                The glasshouse opens at nine. Bring a sketchbook and look for
-                the giant water lilies.
+                Try selecting this sentence to leave a highlight, or attach a
+                note to the card below.
               </p>
-            </div>
-            <div className="row">
-              {["new", "attach"].map((action) => (
-                <button
-                  key={action}
-                  onClick={async () => {
-                    window.dispatchEvent(
-                      new CustomEvent("practice", { detail: action }),
-                    );
-                  }}
-                >
-                  {action}
-                </button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <>
-            <p>
-              Open WebSticky and enable a website. Choose Floating note and
-              click anywhere. Use Attach to follow a heading or image. Select
-              text to highlight it.
-            </p>
-            <p>
-              Your dashboard and side panel keep everything together. Notes stay
-              in this browser. Websites may observe overlays, so use private
-              mode for sensitive notes.
-            </p>
-            <button
-              className="primary"
-              onClick={() => (location.href = "demo.html")}
-            >
-              Try the practice page →
-            </button>
-          </>
-        )}
-        <button onClick={() => (location.href = "dashboard.html")}>
-          {demo ? "Open dashboard" : "Skip"}
-        </button>
+              <div className="box">
+                <h2>Saturday at the botanical garden</h2>
+                <p>
+                  The glasshouse opens at nine. Bring a sketchbook and look for
+                  the giant water lilies.
+                </p>
+              </div>
+              <div className="row">
+                {["new", "attach"].map((action) => (
+                  <button
+                    key={action}
+                    onClick={async () => {
+                      window.dispatchEvent(
+                        new CustomEvent("practice", { detail: action }),
+                      );
+                    }}
+                  >
+                    {action}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <p>
+                Enable WebSticky on a site, then choose how to save an idea.
+              </p>
+              <div className="steps">
+                <div>
+                  <StickyNote />
+                  <b>Write anywhere</b>Choose Floating note and click the page.
+                </div>
+                <div>
+                  <MousePointer2 />
+                  <b>Attach a note</b>Pick a heading or image to follow it.
+                </div>
+                <div>
+                  <Highlighter />
+                  <b>Highlight a passage</b>Select text to save the exact words.
+                </div>
+              </div>
+              <p>
+                Find your notes in the dashboard or side panel. Notes stay in
+                this browser. Websites may see overlays, so use private mode for
+                sensitive notes.
+              </p>
+              <button
+                className="primary"
+                onClick={() => (location.href = "demo.html")}
+              >
+                Try the practice page →
+              </button>
+            </>
+          )}
+          <button onClick={() => (location.href = "dashboard.html")}>
+            {demo ? "Open dashboard" : "Skip"}
+          </button>
+        </section>
       </main>
     );
   if (popup)
@@ -222,16 +286,28 @@ function App() {
           </button>
         </div>
         {banner}
-        <h2>{origin ? new URL(origin).hostname : "Restricted page"}</h2>
-        <p>
-          {here.length} on page · {site.length} on website
-        </p>
-        {here.slice(0, 3).map((n) => (
-          <button key={n.id} onClick={() => dashboard(n.id)}>
-            {(n.title || n.plain || n.quote?.exact || "Untitled").slice(0, 24)}{" "}
-            ↗
-          </button>
-        ))}
+        <div className="sitebox">
+          <h2>{origin ? new URL(origin).hostname : "Restricted page"}</h2>
+          <p>
+            {here.length} on page · {site.length} on website
+          </p>
+        </div>
+        {[...here]
+          .sort((a, b) => b.updated - a.updated)
+          .slice(0, 3)
+          .map((n) => (
+            <button
+              className="recent"
+              key={n.id}
+              onClick={() => dashboard(n.id)}
+            >
+              {(n.title || n.plain || n.quote?.exact || "Untitled").slice(
+                0,
+                24,
+              )}{" "}
+              <ArrowUpRight />
+            </button>
+          ))}
         {!supported ? (
           <p>Use the dashboard for global notes here.</p>
         ) : !enabled ? (
@@ -271,16 +347,20 @@ function App() {
             )}
             {!excluded && !s.private && s.mode !== "hidden" && (
               <>
+                <button className="primary" onClick={() => command("new")}>
+                  <Plus />
+                  Floating note
+                </button>
+                {swatches}
                 <div className="actions">
-                  {Object.entries({
-                    new: "Floating note",
-                    attach: "Attach",
-                    highlight: "Highlight",
-                    page: "Page note",
-                  }).map(([a, label], i) => {
-                    const Icon = [Plus, MousePointer2, Highlighter, StickyNote][
-                      i
-                    ]!;
+                  {(
+                    [
+                      ["annotate", "Text note", Pencil],
+                      ["attach", "Attach", MousePointer2],
+                      ["highlight", "Highlight", Highlighter],
+                      ["page", "Page note", StickyNote],
+                    ] as const
+                  ).map(([a, label, Icon]) => {
                     return (
                       <button key={a} onClick={() => command(a)}>
                         <Icon />
@@ -325,6 +405,8 @@ function App() {
       if (view === "Archive") return n.archive && !n.trash;
       if (n.trash || n.archive) return false;
       switch (view) {
+        case "Websites":
+          return n.scope !== "global" && origins.includes(n.origin);
         case "Pinned":
           return n.pin;
         case "Reminders":
@@ -371,31 +453,103 @@ function App() {
       choose([]);
     }
   }
+  const applied = Object.values(filter).filter(Boolean).length;
+  const searchBar = (
+    <div className="row search">
+      <Search />
+      <input
+        placeholder={panel ? "Search notes" : "Search your notebook"}
+        value={query}
+        onChange={(e) => find(e.target.value)}
+      />
+      {query && (
+        <button aria-label="Clear search" onClick={() => find("")}>
+          <X />
+        </button>
+      )}
+      <button
+        aria-label="Filters"
+        aria-expanded={expanded}
+        onClick={() => expand(!expanded)}
+      >
+        <SlidersHorizontal />
+        <span>Filters</span>
+        {applied || ""}
+      </button>
+      <button aria-label="Switch view" onClick={() => flip(!list)}>
+        {list ? <LayoutGrid /> : <List />}
+      </button>
+    </div>
+  );
+  const collections = [
+    ...new Set(active.map((n) => n.collection).filter(Boolean)),
+  ].sort();
+  function navigate(v: string, collection = "") {
+    go(v);
+    set({ collection });
+    choose([]);
+    find("");
+    expand(false);
+  }
   return (
     <main data-theme={s.theme} className={panel ? "panel" : "library"}>
       <aside>
         {logo}
-        <nav>
-          {nav.map((v) => (
-            <button
-              key={v}
-              aria-pressed={view === v}
-              onClick={() => {
-                go(v);
-                set({});
-                choose([]);
-                find("");
-              }}
-            >
-              {v}
+        {!panel && (
+          <>
+            <button className="create" onClick={() => make("global")}>
+              <Plus />
+              New note
             </button>
-          ))}
+            {swatches}
+          </>
+        )}
+        <nav>
+          {nav.map((v) => {
+            return (
+              <button
+                key={v}
+                aria-pressed={view === v}
+                onClick={() => navigate(v)}
+              >
+                {v}
+              </button>
+            );
+          })}
         </nav>
+        {!panel && collections.length > 0 && (
+          <div className="folders">
+            <h3>Collections</h3>
+            {collections.map((name) => (
+              <button
+                key={name}
+                aria-pressed={filter.collection === name}
+                onClick={() => navigate("All notes", name)}
+              >
+                <Folder />
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+        {!panel && (
+          <small className="row local">
+            <ShieldCheck /> Saved locally
+          </small>
+        )}
       </aside>
       <article>
         {banner}
+        {!panel && view !== "Settings" && searchBar}
         <div className="row spread">
-          <h1 className="tracking-tight">{view}</h1>
+          <div>
+            <h1>
+              {view === "Overview" ? "My notes." : panel ? "Notes." : view}
+            </h1>
+            {view === "Overview" && (
+              <p>A little space for everything you want to remember.</p>
+            )}
+          </div>
           <button
             className="primary"
             onClick={() =>
@@ -412,6 +566,7 @@ function App() {
             New note
           </button>
         </div>
+        {panel && searchBar}
         {view === "Settings" ? (
           <Preferences notes={notes} s={s} />
         ) : (
@@ -422,9 +577,9 @@ function App() {
                   active.length,
                   origins.length,
                   active.filter((n) => n.pin).length,
-                  active.filter((n) => n.alarm && !n.alarm.done).length,
+                  active.filter((n) => n.alarm).length,
                 ].map((n, i) => (
-                  <button key={i} onClick={() => go(nav[i + 1]!)}>
+                  <button key={i} onClick={() => navigate(nav[i + 1]!)}>
                     <strong>{n}</strong>
                     {nav[i + 1]}
                   </button>
@@ -433,72 +588,91 @@ function App() {
             )}
             {view === "Websites" &&
               origins.map((x) => (
-                <button key={x} onClick={() => set({ origin: x })}>
+                <button
+                  key={x}
+                  aria-pressed={filter.origin === x}
+                  onClick={() =>
+                    set({ ...filter, origin: filter.origin === x ? "" : x })
+                  }
+                >
                   {x}
                 </button>
               ))}
-            <div className="row search">
-              <Search />
-              <input
-                placeholder="Search your notebook"
-                value={query}
-                onChange={(e) => find(e.target.value)}
-              />
-              <button aria-label="Switch view" onClick={() => flip(!list)}>
-                {list ? <LayoutGrid /> : <List />}
-              </button>
-            </div>
-            <div className="row filters">
-              {Object.entries({
-                origin: origins,
-                color: palette.map((_, i) => String(i)),
-                tags: [...new Set(notes.flatMap((n) => n.tags))],
-                collection: [
-                  ...new Set(notes.map((n) => n.collection).filter(Boolean)),
-                ],
-              }).map(([k, values]) => (
-                <select
-                  key={k}
-                  aria-label={k}
-                  value={filter[k] || ""}
-                  onChange={(e) => set({ ...filter, [k]: e.target.value })}
+            {expanded && (
+              <div className="row filters">
+                {Object.entries({
+                  origin: origins,
+                  color: palette.map((_, i) => String(i)),
+                  tags: [...new Set(notes.flatMap((n) => n.tags))],
+                  collection: [
+                    ...new Set(notes.map((n) => n.collection).filter(Boolean)),
+                  ],
+                }).map(([k, values]) => (
+                  <select
+                    key={k}
+                    aria-label={k}
+                    value={filter[k] || ""}
+                    onChange={(e) => set({ ...filter, [k]: e.target.value })}
+                  >
+                    <option value="">{k === "origin" ? "Website" : k}</option>
+                    {values.map((v) => (
+                      <option key={v} value={v}>
+                        {k === "color" ? colorNames[+v] : v}
+                      </option>
+                    ))}
+                  </select>
+                ))}
+                <input
+                  type="date"
+                  aria-label="Edited since"
+                  value={filter.date || ""}
+                  onChange={(e) => set({ ...filter, date: e.target.value })}
+                />
+              </div>
+            )}
+            <div className="row spread results">
+              <h2>
+                {query || applied
+                  ? "Results"
+                  : view === "Overview" && sort === "updated"
+                    ? "Recently edited"
+                    : "Notes"}{" "}
+                <small>{rows.length}</small>
+              </h2>
+              {!!(query || applied) && (
+                <button
+                  onClick={() => {
+                    set({});
+                    find("");
+                  }}
                 >
-                  <option value="">{k}</option>
-                  {values.map((v) => (
-                    <option key={v} value={v}>
-                      {k === "color"
-                        ? [
-                            "Yellow",
-                            "Green",
-                            "Blue",
-                            "Pink",
-                            "Purple",
-                            "Orange",
-                            "Neutral",
-                          ][+v]
-                        : v}
-                    </option>
-                  ))}
-                </select>
-              ))}
-              <input
-                type="date"
-                aria-label="Edited since"
-                value={filter.date || ""}
-                onChange={(e) => set({ ...filter, date: e.target.value })}
-              />
+                  Clear <X />
+                </button>
+              )}
               <select
                 aria-label="Sort"
                 value={sort}
                 onChange={(e) => order(e.target.value)}
               >
                 {["updated", "created", "title", "origin", "alarm"].map((v) => (
-                  <option key={v}>{v}</option>
+                  <option key={v} value={v}>
+                    {
+                      {
+                        updated: "Last edited",
+                        created: "Newest first",
+                        origin: "Website",
+                        alarm: "Reminder",
+                        title: "Title",
+                      }[v]
+                    }
+                  </option>
                 ))}
               </select>
             </div>
             {selected.length > 0 && (
-              <div>
+              <div className="bulk">
+                {selected.length} selected{" "}
+                <button onClick={() => choose([])}>Clear selection</button>
                 <button onClick={() => bulk(false)}>Archive</button>
                 <button onClick={() => bulk(true)}>Delete</button>
                 <button
@@ -510,7 +684,7 @@ function App() {
                 </button>
               </div>
             )}
-            {view === "Overview" && <h2>Recently edited</h2>}
+
             {!rows.length && (
               <div className="empty">
                 <StickyNote />
@@ -523,7 +697,8 @@ function App() {
                 <section
                   key={n.id}
                   className="card"
-                  style={{ borderTopColor: palette[n.color] }}
+                  data-face={n.face}
+                  style={{ "--paper": palette[n.color] } as React.CSSProperties}
                 >
                   <div className="row">
                     <input
@@ -539,16 +714,26 @@ function App() {
                       }
                     />
                     {n.pin && <Pin />}
-                    <small>{n.scope === "global" ? "Global" : n.origin}</small>
+                    <small>
+                      {n.scope === "global"
+                        ? "Global"
+                        : n.origin.replace(/^https?:\/\//, "")}
+                    </small>
                   </div>
                   <button
                     className="preview"
                     onClick={() => {
                       edit(n.id);
-                      if (panel && n.scope !== "global") void jump(n);
                     }}
                   >
-                    <b>{n.title || "Untitled"}</b>
+                    <b>
+                      {n.title ||
+                        (n.quote
+                          ? "Highlight"
+                          : n.anchor
+                            ? "Attached note"
+                            : "Untitled")}
+                    </b>
                     <span>
                       {n.plain ||
                         n.quote?.exact ||
@@ -557,8 +742,9 @@ function App() {
                     </span>
                   </button>
                   <small>
+                    {n.collection && <b>{n.collection} · </b>}
                     {n.tags.map((t) => "#" + t + " ")}
-                    {n.anchor && n.status}{" "}
+                    {n.anchor && n.status !== "Attached" && n.status}{" "}
                     {n.alarm &&
                       (n.alarm.done
                         ? "Done"
@@ -566,35 +752,66 @@ function App() {
                           ? "Next visit"
                           : new Date(n.alarm.at).toLocaleString())}
                   </small>
-                  <div className="row">
-                    {n.archive || n.trash ? (
-                      <button onClick={() => save(n, { archive: 0, trash: 0 })}>
-                        Restore
-                      </button>
-                    ) : (
-                      <>
-                        {n.scope !== "global" && (
-                          <button onClick={() => jump(n)}>
-                            <ArrowUpRight />
-                            Jump
+                  <footer>
+                    <time>
+                      {new Date(n.updated).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </time>
+                    <button
+                      className="round"
+                      aria-label="Edit note"
+                      onClick={() => edit(n.id)}
+                    >
+                      <Pencil />
+                    </button>
+                    <button
+                      className="round"
+                      aria-label="Note actions"
+                      popoverTarget={"actions-" + n.id}
+                    >
+                      <Ellipsis />
+                    </button>
+                    <div
+                      popover="auto"
+                      id={"actions-" + n.id}
+                      className="noteActions"
+                      onClick={(e) => e.currentTarget.hidePopover()}
+                    >
+                      {n.archive || n.trash ? (
+                        <button
+                          onClick={() => save(n, { archive: 0, trash: 0 })}
+                        >
+                          Restore
+                        </button>
+                      ) : (
+                        <>
+                          {n.scope !== "global" && (
+                            <button onClick={() => jump(n)}>
+                              <ArrowUpRight />
+                              Jump
+                            </button>
+                          )}
+                          <button
+                            onClick={() => save(n, { archive: Date.now() })}
+                          >
+                            <Archive />
+                            Archive
                           </button>
-                        )}
-                        <button
-                          onClick={() => save(n, { archive: Date.now() })}
-                        >
-                          Archive
-                        </button>
-                        <button
-                          onClick={() => {
-                            if (confirm("Move to trash?"))
-                              void save(n, { trash: Date.now() });
-                          }}
-                        >
-                          Delete
-                        </button>
-                      </>
-                    )}
-                  </div>
+                          <button
+                            onClick={() => {
+                              if (confirm("Move to trash?"))
+                                void save(n, { trash: Date.now() });
+                            }}
+                          >
+                            <Trash2 />
+                            Delete
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </footer>
                 </section>
               ))}
             </div>

@@ -1,0 +1,377 @@
+.head input {
+  flex: 1;
+}
+.paper button {
+  padding: 4px;
+  border-radius: 30px;
+  flex: none;
+  transition: none;
+}
+.grip {
+  cursor: grab;
+}
+.resize {
+  cursor: nwse-resize;
+}
+.tools svg {
+  width: 14px;
+  height: 14px;
+}
+.scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 5px;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: #30234645 transparent;
+  overscroll-behavior: contain;
+}
+.paper p,
+.paper strong {
+  color: inherit;
+  font-size: inherit;
+  margin: 3px 0;
+}
+.tiptap {
+  outline: none;
+  min-height: 100%;
+  white-space: pre-wrap;
+}
+.tiptap ul,
+.tiptap ol {
+  padding-left: 22px;
+}
+.tiptap li[data-type="taskItem"] {
+  display: flex;
+  gap: 6px;
+}
+.paper button:hover {
+  background: #ffffff85;
+}
+.paper .fields :is(input, select, button) {
+  background: #ffffff80;
+  padding: 6px 8px;
+  text-transform: none;
+}
+.paper .fields select {
+  max-width: 100%;
+}
+.paper .fields blockquote {
+  margin: 6px;
+  padding-left: 10px;
+  border-left: 3px solid #33214440;
+  max-height: 70px;
+  overflow: auto;
+}
+.paper .fields button:hover {
+  background: #ffffffbf;
+}
+.paper .resize {
+  font-size: 0;
+  width: 16px;
+  height: 16px;
+  background: repeating-linear-gradient(
+      135deg,
+      transparent 0 2px,
+      #39304e99 2px 3px
+    )
+    bottom right/10px 10px no-repeat;
+}
+.tiptap p {
+  margin: 0;
+}
+.tiptap p:only-child:has(> br:only-child):before {
+  content: "Start writing…";
+  pointer-events: none;
+  float: left;
+  height: 0;
+}
+[data-face="Serif"] :is(.preview, .tiptap) {
+  font-family: Georgia, serif;
+}
+[data-face="Mono"] :is(.preview, .tiptap) {
+  font-family: Consolas, monospace;
+}
+[data-face="Handwritten"] :is(.preview, .tiptap) {
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+}
+[data-sheet="Ruled"] .tiptap {
+  background: linear-gradient(transparent 23px, #34244622 23px) 0 0/100% 24px;
+}
+[data-sheet="Dots"] .tiptap {
+  background: radial-gradient(#32294033 1px, transparent 1px) 0 0/16px 16px;
+}
+[data-sheet="Grid"] .tiptap {
+  background-image:
+    linear-gradient(#32294015 1px, transparent 1px),
+    linear-gradient(90deg, #32294015 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+dialog .paper {
+  padding: 18px;
+  gap: 10px;
+}
+
+.paper .resize:hover {
+  background-color: #ffffff60;
+}
+@media (max-width: 360px) {
+  dialog .paper {
+    padding: 9px;
+  }
+}
+.paper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color-scheme: light;
+  overflow: hidden;
+  color: #141414;
+  border: 0;
+  border-radius: 21px;
+  padding: 12px 14px 10px;
+  gap: 6px;
+  box-shadow:
+    0 12px 34px #14141421,
+    0 1px 4px #14141414;
+  container-type: size;
+}
+.paper .head {
+  gap: 1px;
+}
+.paper .head input {
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 500;
+  letter-spacing: -0.55px;
+  padding: 3px;
+  outline: none;
+}
+.paper input::placeholder {
+  color: #14141499;
+}
+.paper button:focus-visible,
+.paper select:focus-visible,
+.paper input:focus-visible {
+  outline: 2px solid #141414;
+  outline-offset: -2px;
+}
+.paper .head input:focus-visible {
+  outline: 0;
+  box-shadow: 0 1px #14141460;
+  border-radius: 0;
+}
+.paper button[aria-pressed="true"]:not(.dot),
+.paper .done,
+.paper .formatButton,
+.paper .done:hover,
+.paper .formatButton:hover {
+  background: #141414;
+  color: white;
+}
+.paper .formatButton[aria-pressed="true"] {
+  background: white;
+  color: #141414;
+}
+.paper .grip,
+.paper .resize {
+  touch-action: none;
+}
+.paper .grip {
+  opacity: 0.65;
+}
+.paper .writing {
+  padding: 2px 4px;
+}
+.paper .tiptap {
+  font-size: 14px;
+  line-height: 24px;
+  caret-color: black;
+}
+.paper[data-size="Small"] .tiptap {
+  font-size: 12px;
+}
+.paper[data-size="Large"] .tiptap {
+  font-size: 18px;
+}
+.paper .tiptap p:only-child:has(> br:only-child):before {
+  color: #14141499;
+}
+.paper .tiptap li p:before {
+  content: none !important;
+}
+.tiptap ul[data-type="taskList"] {
+  padding: 0;
+  list-style: none;
+}
+.tiptap li[data-checked="true"] > div {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+.tiptap a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.paper .tools {
+  background: #ffffff60;
+  gap: 0;
+  flex: none;
+  padding: 2px;
+  justify-content: space-evenly;
+  border-radius: 12px;
+}
+.paper .tools button {
+  padding: 5px 4px;
+}
+.paper .foot {
+  gap: 4px;
+  justify-content: flex-start;
+}
+.paper .foot button {
+  height: 29px;
+  min-width: 29px;
+  font-weight: 500;
+  font-size: 14px;
+}
+.paper .foot .done {
+  font-size: 11px;
+  padding: 4px 10px;
+}
+.paper .foot [role="status"] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 400;
+  gap: 3px;
+  flex-shrink: 1;
+  line-height: 1.15;
+}
+.paper .foot [role="status"] svg {
+  width: 13px;
+}
+.paper .foot .resize {
+  min-width: 16px;
+  width: 16px;
+  height: 18px;
+  border-radius: 3px;
+  background-position: center;
+}
+.paper .styles {
+  padding: 2px;
+  display: grid;
+  align-content: safe center;
+  grid-template-rows: 26px repeat(3, 28px);
+  gap: 6px;
+}
+.styles > .row {
+  justify-content: space-between;
+  gap: 2px;
+  padding: 2px;
+}
+.paper .styles .dot {
+  height: 20px;
+  width: 20px;
+  outline-offset: 1px;
+  border-color: #14141442;
+}
+.choices {
+  display: flex;
+  gap: 4px;
+}
+.paper .choices button {
+  flex: 1;
+  font-size: 11px;
+  line-height: 1;
+  background: #ffffff66;
+  padding: 2px;
+  height: 100%;
+}
+.paper .choices button:hover {
+  background: #ffffffaa;
+}
+.choices [data-choice="Serif"] {
+  font:
+    15px Georgia,
+    serif !important;
+}
+.choices [data-choice="Mono"] {
+  font:
+    13px Consolas,
+    monospace !important;
+}
+.choices [data-choice="Handwritten"] {
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+}
+.paper .choices [data-choice="Medium"] {
+  font-size: 14px;
+}
+.paper .choices [data-choice="Large"] {
+  font-size: 18px;
+}
+.linkForm input {
+  flex: 1;
+  background: #fff8;
+  font-size: 12px;
+}
+.paper .fields {
+  font-size: 13px;
+  border: none;
+  padding: 2px;
+}
+.paper .fields label {
+  font-size: 12px;
+  text-transform: none;
+}
+.paper .fields :is(input, select) {
+  width: 100%;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+.paper .fields button {
+  margin: 3px;
+  font-size: 11px;
+  padding: 6px 9px;
+}
+.paper .fields button:last-child {
+  background: #141414;
+  color: #fff;
+}
+@container (max-width:245px) {
+  .paper .head input {
+    font-size: 16px;
+  }
+  .paper .tools button {
+    padding: 5px 3px;
+  }
+  .paper .styles .dot {
+    width: 18px;
+    height: 18px;
+  }
+  .paper .choices button {
+    font-size: 10px;
+  }
+}
+.paper .choices button[aria-pressed="true"]:hover {
+  background: #141414;
+}
+@container (max-height:178px) {
+  .paper .styles {
+    padding: 0 2px;
+  }
+  .paper .styles .dot {
+    width: 16px;
+    height: 16px;
+  }
+  .paper .choices [data-choice="Large"] {
+    font-size: 16px;
+  }
+  .paper .styles {
+    grid-template-rows: 20px repeat(3, 20px);
+    gap: 2px;
+  }
+  .paper .choices button {
+    line-height: 1;
+    padding: 0;
+  }
+}

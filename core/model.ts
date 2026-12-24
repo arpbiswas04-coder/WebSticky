@@ -1,13 +1,28 @@
 ﻿import { z } from "zod";
+// Preserve the original seven color IDs in stored notes and exports.
 export const palette = [
-  "#ffeda4",
-  "#bef2ce",
-  "#bddfff",
-  "#ffccdf",
-  "#dfd1ff",
-  "#ffd1aa",
-  "#efece3",
+  "#FFCA73",
+  "#A8E5C5",
+  "#00CDE8",
+  "#F5AFCC",
+  "#B692F6",
+  "#FF9B73",
+  "#F1EEE5",
+  "#E1EF91",
+  "#FFD4B8",
 ];
+export const colorNames = [
+  "Marigold",
+  "Mint",
+  "Sky",
+  "Rose",
+  "Lavender",
+  "Coral",
+  "Paper",
+  "Lime",
+  "Peach",
+];
+export const colorOrder = [0, 5, 7, 4, 2, 3, 1, 8, 6];
 export function clean(raw: string, fragment = true) {
   const u = new URL(raw);
   if (!["http:", "https:", "chrome-extension:"].includes(u.protocol))
@@ -55,7 +70,11 @@ export const reminder = z.object({
 });
 export const settings = z.object({
   theme: z.enum(["system", "light", "dark"]),
-  color: z.number().int().min(0).max(6),
+  color: z
+    .number()
+    .int()
+    .min(0)
+    .max(palette.length - 1),
   width: num.min(260).max(800),
   height: num.min(185).max(900),
   pin: z.boolean(),
@@ -101,6 +120,9 @@ export const schema = z.object({
   origin: str,
   page: str,
   color: settings.shape.color,
+  face: z.enum(["Modern", "Serif", "Mono", "Handwritten"]).optional(),
+  size: z.enum(["Small", "Medium", "Large"]).optional(),
+  sheet: z.enum(["Plain", "Ruled", "Dots", "Grid"]).optional(),
   x: num,
   y: num,
   width: settings.shape.width,
@@ -110,6 +132,7 @@ export const schema = z.object({
   anchor: fingerprint.nullable(),
   quote: quote.nullable(),
   highlight: z.boolean(),
+  unmarked: z.boolean().optional(),
   status: z.enum(["Attached", "Recovered", "Ambiguous", "Detached", "Waiting"]),
   tags: z.array(str),
   collection: str,

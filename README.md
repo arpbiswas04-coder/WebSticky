@@ -21,7 +21,7 @@ A bookmark gets you back to an article. It rarely tells you which sentence made 
 | Task | Tools |
 | --- | --- |
 | Write in context | Floating notes, page notes, element picker, text highlights with or without notes |
-| Edit | Rich text, lists, checklists, links, undo and redo, seven colors, autosave |
+| Edit | Rich text, lists, checklists, links, undo and redo, nine colors, four typefaces, three text sizes, four paper styles, autosave |
 | Arrange | Move, resize, pin to the viewport, minimize, use compact markers or hide notes |
 | Revisit | Fingerprint and quote matching, detached note review, manual reattachment |
 | Organize | Page, website and global scopes, tags, collections, dashboard search, filters, sorting, bulk archive and trash |
@@ -77,8 +77,8 @@ Load **.output/chrome-mv3** using the same Chrome instructions. For live develop
 
 ## How to use WebSticky
 
-1. **Write.** Choose Floating note, then click the page. Fill in the title and body, choose a color and wait for Saved. Drag the top grip or bottom corner. Focus a handle and use arrow keys for small adjustments. Pin a floating card to keep it in view.
-2. **Annotate.** Choose Attach, hover over the desired element and click. Escape cancels. For text, select a phrase outside a form, pick a color and choose Highlight or + Note.
+1. **Write.** Choose Floating note, then click the page. Fill in the title and body, use Aa for formatting and the palette for paper, type and color. Wait for Saved. Drag the top grip or bottom corner. Focus a handle and use arrow keys for small adjustments. Pin a floating card to keep it in view.
+2. **Annotate.** Choose Attach, hover over the desired element and click. Escape cancels. For text, select a phrase outside a form, pick a color and choose Highlight or Add note. The popup also offers Text note for the current selection. Click a highlight to recolor it, add or open a note, or remove the highlight. Removing the color keeps attached notes in place. Standalone highlights go to Trash.
 3. **Return.** Revisit the matching URL. If a target has disappeared, open Dashboard → Detached, inspect the captured text in More and choose Reattach on the original site or Float to remove the link.
 4. **Choose scope.** In the side panel select Page, Website or Global before creating a note. Website notes share an origin. Dashboard creation defaults to Global. Showing global notes on enabled websites is optional.
 5. **Find notes.** Open Dashboard from the popup. Search titles, body text, captured passages, URLs, tags or collections. Use the site, color, tag, collection and date filters. Use Jump to return to a target. Archive and Trash support restoration.
@@ -92,7 +92,7 @@ Load **.output/chrome-mv3** using the same Chrome instructions. For live develop
 | --- | --- | --- |
 | WXT and Chrome MV3 | Packaging and lifecycle | Builds separate views, worker and runtime script |
 | TypeScript and Zod | Data contracts | Checks messages, stored notes and imports |
-| React, Tailwind utilities and CSS | Interface | Shared controls and isolated overlay styles |
+| React and CSS | Interface | Shared controls and isolated overlay styles |
 | Tiptap and DOMPurify | Editing | Structured rich text and sanitized HTML input |
 | Lucide | Icons | Editor and navigation controls |
 | DOM Range and CSS Highlights | Text annotation | Reconstructs selections without wrapping site content |
@@ -205,7 +205,7 @@ npm.cmd run verify
 npm.cmd run zip
 ```
 
-Verify runs typecheck, lint, test, build and test:e2e. The Windows beta run passed 9 unit tests, 8 DOM integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy and JSON merge. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
+Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 11 unit tests, 8 DOM integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy and JSON merge. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
 
 ## Performance
 
@@ -229,4 +229,4 @@ Fork the repository, clone your fork, install dependencies, create a topic branc
 
 ## Acknowledgements
 
-Thanks to the maintainers of WXT, React, Tiptap, Tailwind CSS, Lucide, DOMPurify, Zod, Vitest and Playwright. The WebSticky mark is supplied as [original SVG artwork](logo.svg).
+Thanks to the maintainers of WXT, React, Tiptap, Lucide, DOMPurify, Zod, Vitest and Playwright. The WebSticky mark is supplied as [original SVG artwork](logo.svg).

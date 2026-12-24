@@ -1,0 +1,148 @@
+@import "./base.css";
+@import "./editor.css";
+.selectionBar {
+  position: fixed;
+  pointer-events: auto;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  border: 1px solid #14141415;
+  background: white;
+  color: #141414;
+  color-scheme: light;
+  box-shadow:
+    0 3px 8px #1414140d,
+    0 10px 32px #14141424;
+  border-radius: 26px;
+  user-select: none;
+}
+.selectionBar button {
+  border-radius: 30px;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+  white-space: nowrap;
+  transition: none;
+}
+.selectionBar .markText {
+  background: #141414;
+  color: white;
+  padding: 0 14px;
+}
+.selectionBar .markText:hover {
+  background: #333;
+}
+.selectionBar .selectionActions {
+  gap: 2px;
+}
+.selectionBar .swatchTray {
+  display: flex;
+  align-items: center;
+  border-left: 1px solid #dedede;
+  padding-left: 9px;
+}
+.swatchTray button {
+  width: 26px;
+  padding: 0;
+}
+.swatchTray button[aria-pressed="true"],
+.swatchTray button:hover {
+  background: transparent;
+}
+.swatchTray span {
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px #0000000a;
+}
+.swatchTray button:hover span {
+  transform: scale(1.12);
+}
+.swatchTray button[aria-pressed="true"] span {
+  outline: 1.5px solid #141414;
+  outline-offset: 2px;
+}
+.swatchTray svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.5;
+}
+.selectionBar .dismissSelection {
+  padding: 0;
+  width: 32px;
+  color: #555;
+}
+@media (max-width: 540px) {
+  .selectionBar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+    padding: 7px;
+    border-radius: 20px;
+  }
+  .selectionBar .swatchTray {
+    grid-row: 2;
+    grid-column: 1/-1;
+    padding: 0;
+    border: none;
+    justify-content: space-between;
+  }
+  .selectionBar button {
+    font-size: 12px;
+    padding: 0 6px;
+  }
+  .swatchTray button {
+    width: min(26px, 9.5vw);
+    padding: 0;
+  }
+}
+.float,
+.banner {
+  position: fixed;
+  pointer-events: auto;
+}
+.float:focus-within,
+.float:hover {
+  z-index: 3;
+}
+.banner,
+.marker,
+.warning {
+  background: white;
+  box-shadow: 0 5px 24px #14141430;
+  padding: 7px;
+  border-radius: 12px;
+  z-index: 6;
+}
+.banner {
+  top: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+}
+.warning {
+  position: absolute;
+  bottom: 100%;
+}
+.picking .float {
+  visibility: hidden;
+}
+.picking .banner {
+  pointer-events: none;
+}
+.overlay {
+  pointer-events: none;
+  font-family: WebStickyPoppins, "Segoe UI", sans-serif;
+}
+.marker {
+  border-radius: 50%;
+  height: 36px;
+  width: 36px;
+  color: #141414;
+}

@@ -9,7 +9,7 @@
   matches,
   type Note,
 } from "../core/model";
-import { pattern, dashboard } from "../core/api";
+import { pattern, dashboard, savedHosts } from "../core/api";
 import { z } from "zod";
 export default defineBackground(() => {
   const db = chrome.storage.local;
@@ -58,7 +58,7 @@ export default defineBackground(() => {
   }
   void serial(async () => {
     const { hosts } = await db.get("hosts");
-    if (Array.isArray(hosts)) for (const host of hosts) await register(host);
+    for (const host of savedHosts(hosts)) await register(host);
   });
   async function serve(raw: unknown, sender: chrome.runtime.MessageSender) {
     if (sender.id !== chrome.runtime.id) throw Error("Invalid sender");
@@ -98,11 +98,12 @@ export default defineBackground(() => {
         })
         .parse(data);
       const key = "n:" + (d.note?.id || d.id),
-        old = (await db.get(key))[key] as Note | undefined;
+        rawNote = (await db.get(key))[key],
+        old = rawNote === undefined ? undefined : migrate(rawNote);
       if (
         (old && d.note) ||
         (!old && !d.note) ||
-        (old && !allowed(migrate(old)))
+        (old && (old.id !== d.id || !allowed(old)))
       )
         throw Error("Conflict or inaccessible note");
       const n =
@@ -138,9 +139,10 @@ export default defineBackground(() => {
           .parse(data),
         notes = backup(d.file),
         old = (await read()).notes;
+      const existing = new Set(old.map((n) => n.id));
       const updates = Object.fromEntries(
         notes
-          .filter((n) => d.replace || !old.some((o) => o.id === n.id))
+          .filter((n) => d.replace || !existing.has(n.id))
           .map((n) => ["n:" + n.id, n]),
       );
       await db.set(updates);
@@ -154,7 +156,7 @@ export default defineBackground(() => {
         throw Error("Access denied");
       const { hosts } = await db.get("hosts");
       await db.set({
-        hosts: [...new Set([...(Array.isArray(hosts) ? hosts : []), origin])],
+        hosts: [...new Set([...savedHosts(hosts), origin])],
       });
       await register(origin);
     } else throw Error("Unknown command");
@@ -172,7 +174,9 @@ export default defineBackground(() => {
           .catch(() => {});
     for (const [key, c] of Object.entries(changes))
       if (key.startsWith("n:")) {
-        const a = (c.newValue as Note | undefined)?.alarm;
+        const n = schema.safeParse(c.newValue).data;
+        const a =
+          n && key === "n:" + n.id && !n.archive && !n.trash ? n.alarm : null;
         if (a?.kind === "time" && !a.done)
           await chrome.alarms.create(key, {
             when: Math.max(Date.now() + 500, a.at),

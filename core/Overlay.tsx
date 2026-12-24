@@ -12,8 +12,11 @@ import {
   type Note,
 } from "./model";
 import { indexText, print, resolve, unsafe, type Hit } from "./anchor";
-import { Colors, Editor } from "./Editor";
-import css from "./style.css?inline";
+import { Editor } from "./Editor";
+import { SelectionBar } from "./SelectionBar";
+import css from "./overlay.css?inline";
+import regular from "@fontsource/poppins/files/poppins-latin-400-normal.woff2?inline";
+import medium from "@fontsource/poppins/files/poppins-latin-500-normal.woff2?inline";
 export function mount() {
   if (document.querySelector("web-sticky")) return () => {};
   const host = document.createElement("web-sticky");
@@ -23,6 +26,14 @@ export function mount() {
   const shadow = host.attachShadow({ mode: "open" }),
     style = document.createElement("style"),
     container = document.createElement("div");
+  // Use a private family name so page CSS never picks up our font.
+  const fonts = [regular, medium].map(
+    (url, i) =>
+      new FontFace("WebStickyPoppins", "url(" + url + ")", {
+        weight: i ? "500" : "400",
+      }),
+  );
+  fonts.forEach((font) => document.fonts.add(font));
   style.textContent = css;
   shadow.append(style, container);
   for (const type of ["click", "pointerdown", "keydown", "input", "paste"])
@@ -55,8 +66,10 @@ export function mount() {
       [mode, pick] = useState(""),
       [hover, point] = useState<Element | null>(null),
       [selection, select] = useState<Range | null>(null),
+      [markIndex, setMarkIndex] = useState(0),
+      [editing, editHighlights] = useState<string[]>([]),
       [color, tint] = useState(0),
-      [frame, tick] = useState(0),
+      [, tick] = useState(0),
       [message, info] = useState("");
     const { s, notes } = data,
       off = s.private || s.excluded.includes(location.origin),
@@ -116,7 +129,7 @@ export function mount() {
             if (wait && h.status === "Detached") h.status = "Waiting";
             result[n.id] = h;
             if (h.target) resize.observe(h.target);
-            if (h.range) groups[n.color]!.push(h.range);
+            if (h.range && !n.unmarked) groups[n.color]!.push(h.range);
             if (
               h.status !== "Waiting" &&
               reported.current.get(n.id) !== h.status
@@ -236,6 +249,7 @@ export function mount() {
       }
       function key(e: KeyboardEvent) {
         if (e.key === "Escape") {
+          editHighlights([]);
           pick("");
           point(null);
           select(null);
@@ -249,6 +263,54 @@ export function mount() {
         }
       }
       function click(e: MouseEvent) {
+        if (e.isTrusted && e.target !== host && e.type === "pointerdown") {
+          editHighlights([]);
+          select(null);
+        }
+        if (
+          !mode &&
+          !invisible &&
+          e.isTrusted &&
+          e.type === "click" &&
+          e.target !== host &&
+          e.detail === 1 &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          !e.shiftKey &&
+          getSelection()?.isCollapsed &&
+          CSS.highlights &&
+          e.target instanceof Element &&
+          !e.target.closest(unsafe)
+        ) {
+          const ids = notes
+            .filter((n) => {
+              const range = hits[n.id]?.range;
+              if (
+                !range ||
+                n.unmarked ||
+                !range.startContainer.isConnected ||
+                !CSS.highlights.get("websticky" + n.color)?.has(range)
+              )
+                return false;
+              return Array.from(range.getClientRects()).some(
+                (r) =>
+                  e.clientX >= r.left &&
+                  e.clientX < r.right &&
+                  e.clientY >= r.top &&
+                  e.clientY < r.bottom,
+              );
+            })
+            .map((n) => n.id);
+          if (ids.length) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            select(null);
+            setMarkIndex(0);
+            editHighlights(ids);
+            return;
+          }
+        }
         if (!mode || e.target === host || !e.isTrusted) return;
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -274,7 +336,12 @@ export function mount() {
         pick("");
         point(null);
       }
-      function selected(e: MouseEvent) {
+      function selected(e: MouseEvent | KeyboardEvent) {
+        if (
+          e instanceof KeyboardEvent &&
+          !(e.shiftKey && /^(Arrow|Home|End|Page)/.test(e.key))
+        )
+          return;
         if (
           !e.isTrusted ||
           mode ||
@@ -284,10 +351,13 @@ export function mount() {
         )
           return;
         const sel = getSelection();
+        editHighlights([]);
         select(
           sel?.rangeCount &&
             !sel.isCollapsed &&
-            !sel.anchorNode?.parentElement?.closest(unsafe)
+            sel.toString().trim() &&
+            !sel.anchorNode?.parentElement?.closest(unsafe) &&
+            !sel.focusNode?.parentElement?.closest(unsafe)
             ? sel.getRangeAt(0).cloneRange()
             : null,
         );
@@ -301,6 +371,7 @@ export function mount() {
       window.addEventListener("keydown", key);
       window.addEventListener("mousemove", move, true);
       window.addEventListener("mouseup", selected);
+      window.addEventListener("keyup", selected);
       const events = ["pointerdown", "mousedown", "click"] as const;
       for (const name of events) window.addEventListener(name, click, true);
       return () => {
@@ -309,6 +380,7 @@ export function mount() {
         window.removeEventListener("keydown", key);
         window.removeEventListener("mousemove", move, true);
         window.removeEventListener("mouseup", selected);
+        window.removeEventListener("keyup", selected);
         for (const name of events)
           window.removeEventListener(name, click, true);
       };
@@ -320,11 +392,39 @@ export function mount() {
       document.head.append(cursor);
       return () => cursor.remove();
     }, [mode, invisible]);
+    useEffect(() => {
+      if (invisible || mode) editHighlights([]);
+      if (invisible || mode || !s.toolbar) select(null);
+    }, [invisible, mode, s.toolbar]);
     if (invisible) return null;
-    const rect = hover?.getBoundingClientRect(),
-      r = selection?.getBoundingClientRect();
+    const current = notes.find(
+      (n) => n.id === editing[markIndex] && !n.unmarked,
+    );
+    const range = current && hits[current.id]?.range;
+    async function changeHighlight(
+      n: Note,
+      patch: Partial<Note>,
+      open = false,
+    ) {
+      try {
+        await save(n, patch);
+        if (open) {
+          expand((old) => (old.includes(n.id) ? old : [...old, n.id]));
+          await refresh();
+          requestAnimationFrame(() => {
+            const el = shadow.getElementById(n.id);
+            el?.querySelector<HTMLElement>(".tiptap")?.focus({
+              preventScroll: true,
+            });
+          });
+        }
+      } catch (error) {
+        info(String(error));
+      }
+    }
+    const rect = hover?.getBoundingClientRect();
     return (
-      <div className={mode ? "overlay picking" : "overlay"} data-frame={frame}>
+      <div className={mode ? "overlay picking" : "overlay"}>
         {message && (
           <button className="banner" onClick={() => info("")}>
             {message} ×
@@ -346,31 +446,62 @@ export function mount() {
                   left: rect.left,
                   width: rect.width,
                   height: rect.height,
-                  outline: "3px solid #684de2",
-                  background: "#704ddd17",
+                  outline: "3px solid #141414",
+                  background: "#ffca7340",
                 }}
               />
             )}
           </>
         )}
-        {r && (
-          <div
-            className="bar row"
-            style={{
-              left: clamp(r.left, innerWidth - 344),
-              top: clamp(r.bottom + 5, innerHeight - 60),
+        {current && range && !mode && (
+          <SelectionBar
+            range={range}
+            color={current.color}
+            existing={current.highlight ? "Add note" : "Open note"}
+            next={
+              editing.length > 1
+                ? {
+                    label: markIndex + 1 + "/" + editing.length,
+                    cycle: () => setMarkIndex((i) => (i + 1) % editing.length),
+                  }
+                : undefined
+            }
+            tint={(color) => void changeHighlight(current, { color })}
+            dismiss={() => editHighlights([])}
+            apply={(remove) => {
+              editHighlights([]);
+              if (remove) {
+                // Keep written notes anchored. A standalone highlight is recoverable from Trash.
+                const standalone =
+                  current.highlight &&
+                  !current.title &&
+                  !current.plain &&
+                  !current.alarm &&
+                  !current.tags.length &&
+                  !current.collection;
+                void changeHighlight(
+                  current,
+                  standalone
+                    ? { trash: Date.now() }
+                    : { highlight: false, unmarked: true },
+                );
+              } else
+                void changeHighlight(
+                  current,
+                  { highlight: false, mini: false },
+                  true,
+                );
             }}
-            onMouseDown={(e) => e.preventDefault()}
-          >
-            <button onClick={() => annotate(selection!, true)}>
-              Highlight
-            </button>
-            <button onClick={() => annotate(selection!, false)}>+ Note</button>
-            <Colors value={color} set={tint} />
-            <button aria-label="Dismiss" onClick={() => select(null)}>
-              ×
-            </button>
-          </div>
+          />
+        )}
+        {selection && !mode && s.toolbar && (
+          <SelectionBar
+            range={selection}
+            color={color}
+            tint={tint}
+            apply={(highlight) => annotate(selection, highlight)}
+            dismiss={() => select(null)}
+          />
         )}
         {notes.map((n) => {
           const h = hits[n.id],
@@ -436,6 +567,7 @@ export function mount() {
                 <button
                   className="marker"
                   aria-label="Expand"
+                  title={n.title || "Expand note"}
                   style={{ background: palette[n.color] }}
                   onClick={() => {
                     expand((old) => [...old, n.id]);
@@ -468,6 +600,7 @@ export function mount() {
   root.render(<Overlay />);
   return () => {
     stopped = true;
+    fonts.forEach((font) => document.fonts.delete(font));
     root.unmount();
     host.remove();
     clear();

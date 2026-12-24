@@ -1,12 +1,10 @@
 ﻿import { defineConfig } from "wxt";
-import tailwind from "@tailwindcss/vite";
 export default defineConfig({
   hooks: {
     "build:manifestGenerated": (_, manifest) => {
       delete manifest.host_permissions;
     },
   },
-  vite: () => ({ plugins: [tailwind()] }),
   manifest: {
     name: "WebSticky",
     description: "Make the internet your personal notebook.",
