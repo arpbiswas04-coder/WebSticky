@@ -1,0 +1,43 @@
+# Architecture
+
+WXT builds an MV3 worker, runtime-registered isolated-world script and separate HTML entrypoints. The build hook removes automatically inferred required host permissions. Enabling one scheme and hostname requests optional access, registers the script and injects existing matching tabs. Chrome match patterns cover all ports. The worker reconciles saved registrations on startup.
+
+## Data flow
+core/api.ts sends internal messages. entrypoints/background.ts validates sender, operation and payload, serializes repository operations and limits website reads to matching live notes. Chrome local storage is restricted to trusted extension contexts. Each n:UUID record contains schema version, source metadata, HTML and searchable text, scope, geometry, optional quote and fingerprint, lifecycle timestamps, labels and an optional reminder. Tags and collections use embedded strings. Legacy v0 records gain a collection on read. Malformed records are skipped. Settings and granted host records are separate. Partial updates merge against current storage. Simultaneous writes to the same field are last-writer-wins. Storage changes refresh views. No continuous worker is required. Timed alarms are recreated at startup and notifications use note IDs.
+
+## Resolution
+core/anchor.ts tries stable ID, indexed CSS path and restricted XPath, then compares same-tag candidates. Scoring combines token overlap, stable attributes, parent, siblings, classes and geometry. A minimum score and a margin between candidates guard against guessing. Exact quote recovery uses character offsets into ordinary text nodes plus prefix and suffix evidence and reconstructs DOM Ranges. CSS Custom Highlights leave page markup intact. A changed quote can detach. A waiting period allows delayed content to appear. Browser tab URL events refresh SPA scope. Mutation observation is debounced and only active for anchored pages. Resize observation and scroll updates are frame-batched. Large same-tag groups and repeated text indexing can still be expensive.
+
+## Rendering
+core/App.tsx serves extension pages. core/Overlay.tsx uses a fixed pointer-transparent shadow host and positions cards from scroll offsets or target rectangles. core/Editor.tsx uses Tiptap, sanitized HTML and a 280 ms save debounce with blur and lifecycle flushes. core/model.ts validates versions and normalizes URLs, removing credentials, common tracking and sensitive parameters, retaining other query keys and optionally fragments. A removed sensitive parameter may distinguish two resources. Never use URL matching as an access control.
+
+Shadow DOM isolates styling only. Chrome extension CSP and bundled dependencies keep executable code local. Notes are rendered as text or parsed through an allowlist. No website-to-extension postMessage bridge or externally connectable service is exposed.
+
+## Message contracts and recovery
+
+```mermaid
+sequenceDiagram
+  participant UI as Editor
+  participant SW as Background worker
+  participant DB as Chrome local storage
+  participant Tab as Enabled tab
+  UI->>SW: save with ID and partial patch
+  SW->>SW: Validate sender, scope and schema
+  SW->>DB: Read current record and merge fields
+  DB-->>SW: Storage change
+  SW-->>Tab: refresh
+  Tab->>SW: read scoped notes
+  SW-->>Tab: Active notes and filtered settings
+```
+
+The worker accepts read and save from authorized extension contexts. Settings changes, reset, import and enable require an extension page. The sender URL supplies the website scope. A new save carries a full note. An edit carries an ID and patch. Replies contain state, an acknowledgement or an error. Failed editor writes retain a retry patch while mounted. A quota error or closed tab can still interrupt an edit. Import validates the whole list and rejects duplicate IDs within a file. Merge skips known IDs. Replace writes incoming records before removing absent ones.
+
+Popup, commands and context menus send tab actions such as new, attach and highlight. The panel can jump or start reattachment. No external messaging endpoint is registered. A grant covers the scheme and hostname, potentially across ports. Matching site notes use the exact origin. Disabling a site in preferences is separate from removing Chrome permission.
+
+## Matching details
+
+The element fingerprint includes filtered identifiers, classes, accessible attributes, nearby text and position. The score adds up to 0.66 for word overlap, 0.50 for matching ID and 0.61 for matching attributes. Parent tag, class string, sibling context, indexed path and vertical proximity provide smaller contributions. This is a weighted sum, not a probability. The default acceptance threshold is 0.66 with a separate contradictory-text guard. A lead below 0.13 is ambiguous. A recovered element at a changed path is labeled Recovered.
+
+Text matching concatenates eligible text nodes and maps offsets to DOM ranges. Exact occurrences earn one point per matching nonempty context side, using up to 48 characters before and after. Equal top scores remain ambiguous. The stored offset distinguishes original from recovered location. Text inside standard forms is skipped. The index can include hidden content. Large edits within a selected phrase can prevent recovery.
+
+The overlay observes relevant body changes when anchors exist, debounces scans by 220 ms and retries missing initial targets after about 1.1 seconds. URL changes trigger a fresh read. Navigation discards transient state. A worker restart loses its in-memory queue but leaves committed storage intact. Reminder checks use alarms, startup and completed tab loads. Notifications have generic text and stable IDs.

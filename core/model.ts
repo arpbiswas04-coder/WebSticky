@@ -1,0 +1,217 @@
+﻿import { z } from "zod";
+export const palette = [
+  "#ffeda4",
+  "#bef2ce",
+  "#bddfff",
+  "#ffccdf",
+  "#dfd1ff",
+  "#ffd1aa",
+  "#efece3",
+];
+export function clean(raw: string, fragment = true) {
+  const u = new URL(raw);
+  if (!["http:", "https:", "chrome-extension:"].includes(u.protocol))
+    throw Error("Unsupported page");
+  u.username = u.password = "";
+  for (const key of [...u.searchParams.keys()])
+    if (
+      /^(utm_|gclid$|fbclid$)|token|secret|password|auth|session|^code$|api.key|signature/i.test(
+        key,
+      )
+    )
+      u.searchParams.delete(key);
+  if (!fragment || /token|password|secret|code=|auth=/i.test(u.hash))
+    u.hash = "";
+  u.pathname = u.pathname.replace(/\/+$/, "");
+  return u.href;
+}
+const str = z.string().max(8192),
+  num = z.number().finite(),
+  date = num.int().min(0).max(8640000000000000);
+export const fingerprint = z.object({
+  id: str,
+  css: str,
+  path: str,
+  tag: str,
+  classes: str,
+  text: str,
+  parent: str,
+  near: str,
+  attr: str,
+  x: num,
+  y: num,
+});
+export const quote = z.object({
+  exact: str.min(1),
+  before: str,
+  after: str,
+  start: num,
+  end: num,
+});
+export const reminder = z.object({
+  kind: z.enum(["time", "visit", "startup"]),
+  at: date,
+  done: z.boolean(),
+});
+export const settings = z.object({
+  theme: z.enum(["system", "light", "dark"]),
+  color: z.number().int().min(0).max(6),
+  width: num.min(260).max(800),
+  height: num.min(185).max(900),
+  pin: z.boolean(),
+  mode: z.enum(["full", "markers", "hidden"]),
+  private: z.boolean(),
+  toolbar: z.boolean(),
+  notify: z.boolean(),
+  fragment: z.boolean(),
+  excluded: z.array(str),
+  hidden: z.array(str),
+  global: z.boolean(),
+});
+export const defaults: z.infer<typeof settings> = {
+  theme: "system",
+  color: 0,
+  width: 304,
+  height: 246,
+  pin: false,
+  mode: "full",
+  private: false,
+  toolbar: true,
+  notify: true,
+  fragment: true,
+  excluded: [],
+  hidden: [],
+  global: false,
+};
+export type Settings = typeof defaults;
+export const schema = z.object({
+  version: z.literal(1),
+  id: z.string().uuid(),
+  title: str,
+  html: z.string().max(250000),
+  plain: z.string().max(250000),
+  scope: z.enum(["page", "site", "global"]),
+  url: str.refine((x) => {
+    try {
+      return clean(x) === x;
+    } catch {
+      return false;
+    }
+  }),
+  origin: str,
+  page: str,
+  color: settings.shape.color,
+  x: num,
+  y: num,
+  width: settings.shape.width,
+  height: settings.shape.height,
+  pin: z.boolean(),
+  mini: z.boolean(),
+  anchor: fingerprint.nullable(),
+  quote: quote.nullable(),
+  highlight: z.boolean(),
+  status: z.enum(["Attached", "Recovered", "Ambiguous", "Detached", "Waiting"]),
+  tags: z.array(str),
+  collection: str,
+  alarm: reminder.nullable(),
+  created: date,
+  updated: date,
+  archive: date,
+  trash: date,
+});
+export type Note = z.infer<typeof schema>;
+export function create(
+  raw: string,
+  page: string,
+  s = defaults,
+  scope: Note["scope"] = "page",
+): Note {
+  const url = clean(raw),
+    now = Date.now();
+  return schema.parse({
+    version: 1,
+    id: crypto.randomUUID(),
+    url,
+    page,
+    origin: new URL(url).origin,
+    scope,
+    title: "",
+    html: "",
+    plain: "",
+    color: s.color,
+    x: 42,
+    y: 80,
+    width: s.width,
+    height: s.height,
+    pin: s.pin,
+    mini: false,
+    anchor: null,
+    quote: null,
+    highlight: false,
+    status: "Attached",
+    tags: [],
+    collection: "",
+    alarm: null,
+    created: now,
+    updated: now,
+    archive: 0,
+    trash: 0,
+  });
+}
+export function matches(n: Note, url: string, s = defaults) {
+  return n.scope === "global"
+    ? s.global
+    : n.scope === "site"
+      ? n.origin === new URL(url).origin
+      : clean(n.url, s.fragment) === clean(url, s.fragment);
+}
+export function search(n: Note, q: string) {
+  return [
+    n.title,
+    n.plain,
+    n.page,
+    n.url,
+    n.collection,
+    ...n.tags,
+    n.quote?.exact,
+    n.anchor?.text,
+  ]
+    .join(" ")
+    .normalize("NFKC")
+    .toLowerCase()
+    .includes(q.trim().normalize("NFKC").toLowerCase());
+}
+export function migrate(value: unknown) {
+  const old = schema
+    .extend({ version: z.literal(0), collection: str.optional() })
+    .safeParse(value);
+  return schema.parse(
+    old.success
+      ? { ...old.data, collection: old.data.collection ?? "", version: 1 }
+      : value,
+  );
+}
+export function backup(input: unknown) {
+  const data = z
+    .object({ version: z.literal(1), notes: z.array(z.unknown()) })
+    .parse(input);
+  const notes = data.notes.map(migrate);
+  if (notes.some((n) => n.origin !== new URL(n.url).origin))
+    throw Error("Origin mismatch");
+  if (new Set(notes.map((n) => n.id)).size !== notes.length)
+    throw Error("Duplicate IDs in file");
+  return notes;
+}
+export function due(n: Note, event: string, now = Date.now()) {
+  const a = n.alarm;
+  return (
+    !!a &&
+    !a.done &&
+    !n.archive &&
+    !n.trash &&
+    (a.kind === "visit"
+      ? event === n.origin
+      : a.at <= now && (a.kind === "time" || event === "startup"))
+  );
+}
+export const clamp = (x: number, max: number) => Math.max(0, Math.min(max, x));

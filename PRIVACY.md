@@ -1,0 +1,15 @@
+# WebSticky privacy policy
+
+WebSticky stores your notes, tags, collection names, reminders, settings and enabled sites in this Chrome profile. It does not use analytics, advertising, remote processing, account services or cloud sync. It does not sell or send your notes or history to a server. Opening links and original pages navigates Chrome to those destinations.
+
+When you create an annotation, local data can include the page title, a cleaned URL, selected text, nearby text, element attributes and layout. Matching examines page text on enabled pages. The script avoids standard form controls and does not read password or payment field values. URLs and ordinary page text may still contain personal information. Avoid annotating banking, checkout, health or sign-in pages.
+
+On-page content is shared with the website environment. The shadow root is not a security boundary. A site could inspect, alter or record displayed notes or typing. Use Settings → Private before visiting sensitive sites. This suppresses overlays and leaves extension views available. Disable access completely in Chrome extension details. Exclusions alone suppress display without revoking browser permissions.
+
+Local storage and downloaded backups are not encrypted by WebSticky. Protect the browser profile and backup files. Archived and trashed notes remain recoverable. Settings → Reset local data clears extension records. Uninstalling normally removes extension storage. Delete exported files separately. Reminder notifications use a generic message.
+
+## Browser permissions and portability
+
+activeTab lets the popup identify the current page. Optional HTTP and HTTPS host access allows automatic restoration on approved hosts. scripting registers the overlay. storage saves local records. sidePanel and contextMenus provide Chrome controls. alarms and notifications schedule reminders. No all-sites grant is required at installation.
+
+Settings exports JSON containing notes, including archived and trashed data, or a readable Markdown copy. Selected records can also be exported from the dashboard. JSON imports do not grant website permissions. Clearing storage does not revoke Chrome site permissions or erase exported files.

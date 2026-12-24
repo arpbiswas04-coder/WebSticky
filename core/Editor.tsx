@@ -1,0 +1,513 @@
+import React, { useState, useEffect, useRef } from "react";
+import { useEditor, EditorContent } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { TaskList, TaskItem } from "@tiptap/extension-list";
+import purify from "dompurify";
+import {
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  List,
+  ListOrdered,
+  ListChecks,
+  Link,
+  Undo,
+  Redo,
+  Pin,
+  Minus,
+  Ellipsis,
+  GripHorizontal,
+  X,
+} from "lucide-react";
+import { save } from "./api";
+import { palette, type Note } from "./model";
+export function Colors({
+  value,
+  set,
+}: {
+  value: number;
+  set: (i: number) => void;
+}) {
+  return (
+    <div className="row">
+      {palette.map((c, i) => (
+        <button
+          key={c}
+          aria-label={
+            ["Yellow", "Green", "Blue", "Pink", "Purple", "Orange", "Neutral"][
+              i
+            ]
+          }
+          className="dot"
+          style={{
+            background: c,
+            outline: value === i ? "2px solid currentColor" : "",
+          }}
+          onClick={() => set(i)}
+        />
+      ))}
+    </div>
+  );
+}
+export function safe(html: string) {
+  return purify.sanitize(html, {
+    ALLOWED_TAGS: [
+      "p",
+      "strong",
+      "em",
+      "u",
+      "s",
+      "ul",
+      "li",
+      "ol",
+      "a",
+      "br",
+      "label",
+      "span",
+      "div",
+      "input",
+      "code",
+      "pre",
+      "blockquote",
+      "h1",
+      "h2",
+      "h3",
+    ],
+    ALLOWED_ATTR: ["href", "type", "checked", "data-type", "data-checked"],
+    ALLOWED_URI_REGEXP: /^https?:\/\//i,
+  });
+}
+export function Editor({
+  n,
+  close,
+  move,
+  resize,
+  attach,
+}: {
+  n: Note;
+  close?: () => void;
+  move?: (e: React.PointerEvent) => void;
+  resize?: (e: React.PointerEvent) => void;
+  attach?: () => void;
+}) {
+  const [state, status] = useState("Saved"),
+    [menu, show] = useState(false),
+    [title, setTitle] = useState(n.title);
+  const pending = useRef<Partial<Note>>({}),
+    timer = useRef<number>(0);
+  function flush() {
+    clearTimeout(timer.current);
+    const patch = pending.current;
+    if (!Object.keys(patch).length) return;
+    pending.current = {};
+    save(n, patch).then(
+      () => status("Saved"),
+      () => {
+        pending.current = { ...patch, ...pending.current };
+        status("Save failed • Retry");
+      },
+    );
+  }
+  function update(p: Partial<Note>, fast = false) {
+    Object.assign(pending.current, p);
+    status("Saving…");
+    clearTimeout(timer.current);
+    if (fast) flush();
+    else timer.current = window.setTimeout(flush, 280);
+  }
+  const editor = useEditor({
+    injectCSS: false,
+    extensions: [
+      StarterKit.configure({
+        link: { openOnClick: false, autolink: false, linkOnPaste: false },
+      }),
+      TaskList,
+      TaskItem,
+    ],
+    content: safe(n.html),
+    editorProps: {
+      attributes: { "aria-label": "Note body", role: "textbox" },
+      transformPastedHTML: safe,
+      handleClick: (_, pos, e) => {
+        const link = (e.target as Element).closest("a");
+        if (link && /^https?:\/\//i.test(link.href)) {
+          window.open(link.href, "_blank", "noopener,noreferrer");
+          return true;
+        }
+        return false;
+      },
+    },
+    onUpdate: ({ editor }) =>
+      update({ html: editor.getHTML(), plain: editor.getText() }),
+  });
+  useEffect(() => {
+    if (
+      !pending.current.html &&
+      editor &&
+      !editor.isFocused &&
+      editor.getHTML() !== n.html
+    )
+      editor.commands.setContent(safe(n.html), { emitUpdate: false });
+    if (pending.current.title === undefined) setTitle(n.title);
+  }, [n.html, n.title, editor]);
+  useEffect(() => {
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      flush();
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", flush);
+    };
+  }, []);
+  const tools = [
+    Bold,
+    Italic,
+    Underline,
+    Strikethrough,
+    List,
+    ListOrdered,
+    ListChecks,
+    Link,
+    Undo,
+    Redo,
+  ];
+  function format(i: number) {
+    if (!editor) return;
+    const c = editor.chain().focus();
+    [
+      () => c.toggleBold(),
+      () => c.toggleItalic(),
+      () => c.toggleUnderline(),
+      () => c.toggleStrike(),
+      () => c.toggleBulletList(),
+      () => c.toggleOrderedList(),
+      () => c.toggleTaskList(),
+      () => {
+        const href = prompt("Link • https://", "https://");
+        return href && /^https?:\/\//i.test(href)
+          ? c.setLink({ href })
+          : c.unsetLink();
+      },
+      () => c.undo(),
+      () => c.redo(),
+    ][i]!().run();
+  }
+  return (
+    <div
+      className="paper"
+      style={{ background: palette[n.color] }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          if (menu) show(false);
+          else close?.();
+        }
+      }}
+      onBlur={flush}
+    >
+      <div className="row head">
+        {move && (
+          <button
+            title="Move with arrow keys"
+            aria-label="Move"
+            className="grip"
+            onPointerDown={move}
+            onKeyDown={(e) => {
+              if (e.key.startsWith("Arrow"))
+                update(
+                  {
+                    x:
+                      n.x +
+                      Number(e.key === "ArrowRight") * 10 -
+                      Number(e.key === "ArrowLeft") * 10,
+                    y:
+                      n.y +
+                      Number(e.key === "ArrowDown") * 10 -
+                      Number(e.key === "ArrowUp") * 10,
+                  },
+                  true,
+                );
+            }}
+          >
+            <GripHorizontal />
+          </button>
+        )}
+        <input
+          placeholder="Untitled"
+          aria-label="Title"
+          value={title}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            update({ title: e.target.value });
+          }}
+        />
+        <button
+          aria-label="Pin"
+          aria-pressed={n.pin}
+          onClick={() =>
+            update(
+              {
+                pin: !n.pin,
+                y: n.y + (move && !n.anchor ? (n.pin ? scrollY : -scrollY) : 0),
+              },
+              true,
+            )
+          }
+        >
+          <Pin />
+        </button>
+        <button aria-label="More" onClick={() => show(!menu)}>
+          <Ellipsis />
+        </button>
+        <button
+          aria-label={close ? "Close" : "Minimize"}
+          onClick={() => (close ? close() : update({ mini: true }, true))}
+        >
+          {close ? <X /> : <Minus />}
+        </button>
+      </div>
+      <div className="row tools">
+        {tools.map((I, i) => (
+          <button
+            key={i}
+            aria-label={
+              [
+                "Bold",
+                "Italic",
+                "Underline",
+                "Strike",
+                "Bullets",
+                "Numbered",
+                "Checklist",
+                "Link",
+                "Undo",
+                "Redo",
+              ][i]
+            }
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => format(i)}
+          >
+            <I />
+          </button>
+        ))}
+      </div>
+      {menu ? (
+        <div className="scroll fields">
+          <label>
+            Tags
+            <input
+              defaultValue={n.tags.join(", ")}
+              onChange={(e) =>
+                update({
+                  tags: e.target.value
+                    .split(",")
+                    .map((t) => t.trim())
+                    .filter(Boolean),
+                })
+              }
+            />
+          </label>
+          <label>
+            Collection
+            <input
+              defaultValue={n.collection}
+              onChange={(e) => update({ collection: e.target.value })}
+            />
+          </label>
+          {!n.anchor && close && (
+            <select
+              aria-label="Scope"
+              value={n.scope}
+              onChange={(e) =>
+                update({ scope: e.target.value as Note["scope"] }, true)
+              }
+            >
+              <option value="page">Page</option>
+              <option value="site">Website</option>
+              <option value="global">Global</option>
+            </select>
+          )}
+          <select
+            aria-label="Reminder"
+            value={n.alarm?.kind || ""}
+            onChange={(e) =>
+              update(
+                {
+                  alarm: e.target.value
+                    ? {
+                        kind: e.target.value as "time",
+                        at: Date.now() + 3600000,
+                        done: false,
+                      }
+                    : null,
+                },
+                true,
+              )
+            }
+          >
+            <option value="">No reminder</option>
+            <option value="time">At time</option>
+            <option value="visit">Next website visit</option>
+            <option value="startup">Browser opens after</option>
+          </select>
+          {n.alarm && (
+            <>
+              {n.alarm.kind !== "visit" && (
+                <input
+                  type="datetime-local"
+                  aria-label="When"
+                  value={new Date(
+                    n.alarm.at -
+                      new Date(n.alarm.at).getTimezoneOffset() * 60000,
+                  )
+                    .toISOString()
+                    .slice(0, 16)}
+                  onChange={(e) => {
+                    if (e.target.value)
+                      update(
+                        {
+                          alarm: {
+                            ...n.alarm!,
+                            at: new Date(e.target.value).getTime(),
+                            done: false,
+                          },
+                        },
+                        true,
+                      );
+                  }}
+                />
+              )}
+              <button
+                onClick={() =>
+                  update({ alarm: { ...n.alarm!, done: !n.alarm!.done } }, true)
+                }
+              >
+                {n.alarm.done ? "Reopen" : "Complete"}
+              </button>
+              <button
+                onClick={() =>
+                  update(
+                    {
+                      alarm: {
+                        kind: "time",
+                        at: Date.now() + 600000,
+                        done: false,
+                      },
+                    },
+                    true,
+                  )
+                }
+              >
+                Snooze 10 min
+              </button>
+            </>
+          )}
+          {n.anchor && (
+            <>
+              <blockquote>{n.quote?.exact || n.anchor.text}</blockquote>
+              {attach && <button onClick={attach}>Reattach</button>}
+              <button
+                onClick={() =>
+                  update(
+                    {
+                      anchor: null,
+                      quote: null,
+                      highlight: false,
+                      status: "Attached",
+                      x: 60,
+                      y: 100,
+                    },
+                    true,
+                  )
+                }
+              >
+                Float
+              </button>
+            </>
+          )}
+          <button
+            onClick={() =>
+              save({
+                ...n,
+                id: crypto.randomUUID(),
+                created: Date.now(),
+                updated: Date.now(),
+                x: n.x + 28,
+                y: n.y + 28,
+              })
+            }
+          >
+            Duplicate
+          </button>
+          <button
+            onClick={() => {
+              update({ archive: Date.now() }, true);
+              close?.();
+            }}
+          >
+            Archive
+          </button>
+          <button
+            onClick={() => {
+              if (confirm("Move to trash?")) {
+                update({ trash: Date.now() }, true);
+                close?.();
+              }
+            }}
+          >
+            Delete
+          </button>
+        </div>
+      ) : (
+        <EditorContent className="scroll" editor={editor} />
+      )}
+      <div className="row foot">
+        <Colors value={n.color} set={(color) => update({ color }, true)} />
+        <button onClick={flush} role="status">
+          {state}
+        </button>
+        {resize && (
+          <button
+            aria-label="Resize"
+            onPointerDown={resize}
+            className="resize"
+            onKeyDown={(e) => {
+              if (e.key.startsWith("Arrow"))
+                update(
+                  {
+                    width: Math.min(
+                      800,
+                      Math.max(
+                        260,
+                        n.width +
+                          (e.key === "ArrowLeft"
+                            ? -10
+                            : e.key === "ArrowRight"
+                              ? 10
+                              : 0),
+                      ),
+                    ),
+                    height: Math.min(
+                      900,
+                      Math.max(
+                        185,
+                        n.height +
+                          (e.key === "ArrowUp"
+                            ? -10
+                            : e.key === "ArrowDown"
+                              ? 10
+                              : 0),
+                      ),
+                    ),
+                  },
+                  true,
+                );
+            }}
+          >
+            ◢
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

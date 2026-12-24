@@ -1,0 +1,232 @@
+<img src="public/icon/128.png" width="76" alt="WebSticky logo">
+
+# WebSticky
+
+**Make the internet your personal notebook.**
+
+![Version](https://img.shields.io/badge/version-1.0.0%20beta-6547dd)
+![Chrome](https://img.shields.io/badge/Chrome-Manifest%20V3-236449)
+![TypeScript](https://img.shields.io/badge/TypeScript-React-315c99)
+
+[Install](#installation) · [Features](#features) · [Build](#build-from-source) · [Architecture](#system-architecture) · [Contribute](CONTRIBUTING.md)
+
+## About WebSticky
+
+A bookmark gets you back to an article. It rarely tells you which sentence made you save it, or what question you wanted to ask. WebSticky puts that context beside the content. Leave a question on a paragraph, mark a step in a tutorial, or keep a checklist alongside a product comparison. On an enabled site the extension looks for the original passage or element when you return.
+
+![Two notes and a highlighted heading on a demonstration page](docs/screenshots/highlight.png)
+
+## Features
+
+| Task | Tools |
+| --- | --- |
+| Write in context | Floating notes, page notes, element picker, text highlights with or without notes |
+| Edit | Rich text, lists, checklists, links, undo and redo, seven colors, autosave |
+| Arrange | Move, resize, pin to the viewport, minimize, use compact markers or hide notes |
+| Revisit | Fingerprint and quote matching, detached note review, manual reattachment |
+| Organize | Page, website and global scopes, tags, collections, dashboard search, filters, sorting, bulk archive and trash |
+| Plan | Timed, next-visit and browser-start reminders with snooze and completion |
+| Keep control | Optional site access, private viewing, local storage, JSON backup and Markdown export, system/light/dark themes |
+
+## Product tour
+
+| Popup | Side panel |
+| --- | --- |
+| ![Enabled site actions](docs/screenshots/popup-site.png) | ![Dark side panel with demonstration notes](docs/screenshots/sidepanel-site.png) |
+
+![Search and filters in the dashboard](docs/screenshots/dashboard.png)
+
+<details><summary>Floating editor, element selection, recovery and settings</summary>
+
+![Rich text note](docs/screenshots/floating.png)
+![Paragraph picker](docs/screenshots/picker.png)
+![Detached card awaiting a new target](docs/screenshots/detached.png)
+![Dark settings](docs/screenshots/settings.png)
+
+</details>
+
+Screenshots use a local test article and fictional data. The popup and panel were opened as extension pages in sized browser tabs.
+
+## Installation
+
+### Ready-to-use extension
+
+1. On this repository's GitHub page, open **Releases**. Look for the latest WebSticky Chrome package, including pre-releases while the project is in beta. If no package is available, use the source build below.
+2. Under **Assets**, download **WebSticky-v1.0.0-chrome.zip** for version 1.0.0. GitHub's automatic **Source code (zip)** contains development files and needs a build.
+3. Extract the package to a permanent folder. Keep it there while Chrome uses it. No Node.js installation is needed.
+4. In desktop Chrome open `chrome://extensions`, enable **Developer mode**, then select **Load unpacked**.
+5. Select the extracted folder containing `manifest.json`. Open Chrome's extensions menu and pin WebSticky.
+6. Open a regular website, click WebSticky, select **Enable on this site** and approve access. Try **Floating note** or use the onboarding practice page.
+
+**Troubleshooting**
+If Chrome cannot find the manifest, check the selected folder and ZIP name. If nothing appears, reload the site, check Chrome's site permissions, and review private mode, exclusions and visibility in Settings. Re-enable the host after a reset. Keep the installed path stable and export a backup before changing installations.
+
+### Build from source
+
+Tested on Windows with Git 2.51, Node.js 24.14 and npm 11.9. Use Git 2.x, Node 24 and npm 11 to reproduce this setup. Other desktop platforms have not had equivalent browser testing.
+
+```powershell
+git clone https://github.com/arpbiswas04-coder/WebSticky.git
+cd WebSticky
+. ./scripts/environment.ps1
+npm.cmd ci
+npm.cmd run build
+```
+
+Load **.output/chrome-mv3** using the same Chrome instructions. For live development the `dev` script starts WXT. For browser tests install Chromium as described in [Storage](STORAGE.md). PowerShell users can invoke npm through npm.cmd to avoid script execution policy issues.
+
+## How to use WebSticky
+
+1. **Write.** Choose Floating note, then click the page. Fill in the title and body, choose a color and wait for Saved. Drag the top grip or bottom corner. Focus a handle and use arrow keys for small adjustments. Pin a floating card to keep it in view.
+2. **Annotate.** Choose Attach, hover over the desired element and click. Escape cancels. For text, select a phrase outside a form, pick a color and choose Highlight or + Note.
+3. **Return.** Revisit the matching URL. If a target has disappeared, open Dashboard → Detached, inspect the captured text in More and choose Reattach on the original site or Float to remove the link.
+4. **Choose scope.** In the side panel select Page, Website or Global before creating a note. Website notes share an origin. Dashboard creation defaults to Global. Showing global notes on enabled websites is optional.
+5. **Find notes.** Open Dashboard from the popup. Search titles, body text, captured passages, URLs, tags or collections. Use the site, color, tag, collection and date filters. Use Jump to return to a target. Archive and Trash support restoration.
+6. **Set reminders.** Open More, select a reminder type and choose a time if required. Use Complete, Snooze or No reminder to manage it. Chrome and OS notification settings affect delivery.
+7. **Back up.** In Settings choose Export JSON. Export Markdown creates a readable copy. For JSON import, MERGE skips known IDs and REPLACE removes notes missing from the file. Back up before replacing. Settings and permissions are separate.
+8. **Hide notes.** Use Hide page notes, Presentation for the current tab, or Settings → Private before opening a sensitive site. Change shortcuts at `chrome://extensions/shortcuts`. Default requests are Alt+Shift+N for placement, Y for visibility, U for picking and L for the dashboard, each with Alt+Shift.
+
+## Technology stack
+
+| Technology | Purpose | Role within WebSticky |
+| --- | --- | --- |
+| WXT and Chrome MV3 | Packaging and lifecycle | Builds separate views, worker and runtime script |
+| TypeScript and Zod | Data contracts | Checks messages, stored notes and imports |
+| React, Tailwind utilities and CSS | Interface | Shared controls and isolated overlay styles |
+| Tiptap and DOMPurify | Editing | Structured rich text and sanitized HTML input |
+| Lucide | Icons | Editor and navigation controls |
+| DOM Range and CSS Highlights | Text annotation | Reconstructs selections without wrapping site content |
+| Chrome Storage, Alarms and Notifications | Persistence | Local records and scheduled alerts |
+| Vitest, jsdom and Playwright | Verification | Model, DOM and persistent Chromium tests |
+
+## System architecture
+
+```mermaid
+flowchart LR
+  P[Popup] -->|host grant| C[Chrome permissions]
+  P -->|tab actions| O[Content script and shadow overlay]
+  V[Side panel and dashboard] -->|messages| W[MV3 service worker]
+  P --> W
+  W -->|register if permitted| O
+  O <-->|scoped reads and saves| W
+  W <--> S[(Chrome local storage)]
+  W --> A[Alarms and notifications]
+  O --> E[Anchor and highlight engine]
+  E <--> D[Page DOM]
+```
+
+Chrome may stop the worker between events. Records persist independently. The worker checks saved host registrations when it starts, and Chrome startup reconciles timed reminders. Storage changes refresh extension views and notify tabs. A shadow root isolates styles. See [engineering details](ARCHITECTURE.md).
+
+## Intelligent anchoring
+
+```mermaid
+flowchart TD
+  N[Linked note] --> Q{Text quote?}
+  Q -->|Yes| T[Find exact occurrences and rank surrounding context]
+  Q -->|No| E[Collect ID, CSS, XPath and same-tag candidates]
+  E --> R[Compare fingerprints and reject contradictory text]
+  R --> D{Reliable winner?}
+  T --> D
+  D -->|Yes| A[Attach or recover]
+  D -->|Tie| B[Ambiguous]
+  D -->|Missing| M[Wait then detach]
+  M -->|DOM changes| N
+```
+
+A structural path can change when a paragraph moves or a sibling is inserted. WebSticky also compares text, attributes, stable classes, parent type, neighbors and geometry. An ID change can be recovered from these other signals. Similar scores or equally plausible repeated passages leave the note unresolved. Debounced mutations allow another attempt after lazy loading. Tab URL events refresh single-page routes. Major rewrites may require manual reattachment.
+
+## Data architecture
+
+A UUID identifies each versioned record. Page scope compares cleaned URLs, retaining meaningful queries and optionally fragments. The worker serializes partial writes under individual keys. Legacy v0 records acquire a collection field on read. The example below shows a fictional floating note, one entry in the JSON backup's notes array.
+
+```json
+{
+  "version": 1,
+  "id": "bbfaa429-3aa7-4b81-9cff-51215106f2b6",
+  "url": "https://example.org/garden",
+  "origin": "https://example.org",
+  "page": "Garden guide",
+  "scope": "page",
+  "title": "Visit",
+  "html": "<p>Bring a sketchbook</p>",
+  "plain": "Bring a sketchbook",
+  "color": 1,
+  "x": 42,
+  "y": 80,
+  "width": 304,
+  "height": 246,
+  "pin": false,
+  "mini": false,
+  "anchor": null,
+  "quote": null,
+  "highlight": false,
+  "status": "Attached",
+  "tags": [
+    "weekend"
+  ],
+  "collection": "Ideas",
+  "alarm": null,
+  "created": 1767225600000,
+  "updated": 1767225600000,
+  "archive": 0,
+  "trash": 0
+}
+```
+
+## Project structure
+
+```text
+.github/          Issue forms, pull request template and CI
+core/             React views, editor, overlay, matching, data and styles
+docs/screenshots/ Reviewed examples
+entrypoints/      Worker, content script and extension HTML pages
+public/icon/      Manifest icons generated from logo.svg by icons.mjs
+scripts/          Local PowerShell environment
+tests/            Vitest suites and Playwright workflow
+wxt.config.ts     Build, manifest permissions and commands
+package-lock.json Reproducible npm dependency graph
+```
+
+## Privacy and security
+
+No account, analytics or application backend is required. Notes stay in Chrome local storage unless exported or exposed through page rendering. Opening a link or returning to a page navigates Chrome. Website code may observe an on-page note, even inside Shadow DOM. Keep secrets out of annotations. Use private mode and revoke host access for sensitive sites.
+
+The popup uses activeTab to identify the page. Optional HTTP/HTTPS grants and scripting enable the overlay. Storage persists records, sidePanel and contextMenus provide entry points, and alarms and notifications support reminders. Reset clears local records. Downloaded copies remain. Read [Privacy](PRIVACY.md) and [Security](SECURITY.md).
+
+## Testing and quality assurance
+
+After the source setup, run these commands from the project root.
+
+```powershell
+npx.cmd playwright install chromium
+npm.cmd run test:unit
+npm.cmd run test:integration
+npm.cmd run verify
+npm.cmd run zip
+```
+
+Verify runs typecheck, lint, test, build and test:e2e. The Windows beta run passed 9 unit tests, 8 DOM integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy and JSON merge. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
+
+## Performance
+
+The editor debounces writes, the overlay batches layout work per frame and mutation scans run only for anchored pages. The workflow exercises 1, 10 and 50 visible cards and 1,000 stored records. Large dynamic documents and repeated text indexing can still be expensive.
+
+## Known limitations
+
+Chrome internal pages, the Web Store, PDFs, nested frames and closed shadow trees are unsupported targets. Ambiguity, changing content and hidden DOM text can affect recovery. Local storage has a quota. Simultaneous changes to one field use the latest write. JSON replacement is not atomic. Alerts can arrive late after sleep or browser closure.
+
+## Roadmap
+
+Possible future work includes better recovery after text edits, more testing on virtual lists, keyboard and screen reader improvements, and support for additional browsers. No cross-device sync or collaboration is currently provided.
+
+## Contributing
+
+Fork the repository, clone your fork, install dependencies, create a topic branch, run verification and open a pull request. Use the issue templates for bugs and feature requests. See [Contributing](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE). Third-party dependencies retain their own licenses.
+
+## Acknowledgements
+
+Thanks to the maintainers of WXT, React, Tiptap, Tailwind CSS, Lucide, DOMPurify, Zod, Vitest and Playwright. The WebSticky mark is supplied as [original SVG artwork](logo.svg).

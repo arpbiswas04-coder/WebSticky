@@ -1,0 +1,305 @@
+process.env.PLAYWRIGHT_BROWSERS_PATH ??= resolve(".venv/playwright");
+const { chromium } = await import("playwright");
+import { createServer } from "node:http";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  cpSync,
+} from "node:fs";
+
+import { join, resolve } from "node:path";
+import assert from "node:assert/strict";
+mkdirSync(".venv/profiles", { recursive: true });
+const dir = mkdtempSync(join(".venv/profiles", "sticky-")),
+  ext = resolve(dir, "ext");
+cpSync(resolve(".output/chrome-mv3"), ext, { recursive: true });
+const file = join(ext, "manifest.json"),
+  manifest = JSON.parse(readFileSync(file));
+assert(!manifest.host_permissions?.length);
+manifest.host_permissions = ["http://127.0.0.1/*"];
+writeFileSync(file, JSON.stringify(manifest));
+mkdirSync("screenshots", { recursive: true });
+const server = createServer((req, res) => {
+  res.setHeader("Content-Type", "text/html");
+  res.end(
+    '<body style="padding:100px;font:22px Georgia;background:#faf6ef;height:2000px"><h1>Field journal</h1><p>Autumn in the hills</p><button onclick="this.textContent=123">Explore</button></body>',
+  );
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const url = "http://127.0.0.1:" + server.address().port + "/";
+let ctx, w, base, p, d;
+const errors = [];
+async function launch() {
+  ctx = await chromium.launchPersistentContext(join(dir, "profile"), {
+    channel: "chromium",
+    headless: true,
+    viewport: { width: 1280, height: 800 },
+    args: ["--disable-extensions-except=" + ext, "--load-extension=" + ext],
+  });
+  ctx.setDefaultTimeout(5500);
+  ctx.on("page", (a) =>
+    a.on("pageerror", (e) => {
+      console.log(e);
+      errors.push(e.message);
+    }),
+  );
+  w = ctx.serviceWorkers()[0] || (await ctx.waitForEvent("serviceworker"));
+  base = w.url().split("/").slice(0, 3).join("/");
+  d = await ctx.newPage();
+  await d.goto(base + "/dashboard.html");
+  await d.locator("article").waitFor();
+}
+async function open() {
+  p = await ctx.newPage();
+  await p.goto(url);
+  await p.locator("web-sticky").waitFor({ state: "attached" });
+  await p.waitForTimeout(300);
+}
+const send = async (action, id) =>
+  w.evaluate(
+    async ({ action, id, url }) =>
+      chrome.tabs.sendMessage((await chrome.tabs.query({ url }))[0].id, {
+        action,
+        id,
+      }),
+    { action, id, url },
+  );
+const shot = async (page, name) =>
+  page.screenshot({ path: "screenshots/" + name + ".png" });
+const rpc = async (op, data) => {
+  const res = await d.evaluate(
+    ([op, data]) => chrome.runtime.sendMessage({ op, data }),
+    [op, data],
+  );
+  assert(!res.error, res.error);
+  return res;
+};
+const wait = () => p.waitForTimeout(600);
+const title = () => p.getByLabel("Title", { exact: true }).first();
+async function drag(name, x, y) {
+  const b = await p.getByLabel(name, { exact: true }).first().boundingBox();
+  await p.mouse.move(b.x + 5, b.y + 5);
+  await p.mouse.down();
+  await p.mouse.move(b.x + x + 5, b.y + y + 5, { steps: 5 });
+  await p.mouse.up();
+  await wait();
+}
+try {
+  await launch();
+  await shot(d, "empty");
+  await rpc("enable", url);
+  await open();
+  await send("new");
+  await p.mouse.click(490, 120);
+  await title().fill("Mountain trail");
+  await p.locator(".tiptap").fill("Follow the yellow signs");
+  await wait();
+  await p.getByLabel("Green", { exact: true }).click();
+  await wait();
+  await drag("Move", 65, 42);
+  await drag("Resize", 60, 42);
+  await shot(p, "floating");
+  const saved = (await rpc("read")).notes[0];
+  assert.equal(saved.color, 1);
+  assert.equal(saved.x, 555);
+  assert.equal(saved.width, 364);
+  assert.match(saved.plain, /yellow/);
+  await p.reload();
+  await title().waitFor();
+  assert.equal(await title().inputValue(), saved.title);
+  await p.close();
+  await open();
+  assert.equal(await title().inputValue(), saved.title);
+  await ctx.close();
+  await launch();
+  console.log(
+    await w.evaluate(() => chrome.scripting.getRegisteredContentScripts()),
+  );
+  await open();
+  assert.equal(await title().inputValue(), saved.title);
+  console.log("Persistence OK");
+  await send("attach");
+  await p
+    .locator("p")
+    .first()
+    .hover({ position: { x: 18, y: 10 } });
+  await shot(p, "picker");
+  await p
+    .locator("p")
+    .first()
+    .click({ position: { x: 18, y: 10 } });
+  await wait();
+  await p.evaluate(() =>
+    document.body.prepend(document.createElement("section")),
+  );
+  await wait();
+  const linked = async () => (await rpc("read")).notes.find((n) => n.anchor);
+  assert.equal((await linked()).status, "Attached");
+  await p.evaluate(() => document.querySelector("p").remove());
+  await p.waitForTimeout(1900);
+  assert.equal((await linked()).status, "Detached");
+  await shot(p, "detached");
+  await p.getByText(/Detached · Reattach/).click();
+  await p.locator("button").first().click();
+  await wait();
+  assert.equal((await linked()).anchor.tag, "button");
+  await p.locator("h1").dblclick({ position: { x: 22, y: 23 } });
+  await p.getByText("Highlight", { exact: true }).waitFor();
+  await shot(p, "toolbar");
+  await p.getByText("Highlight", { exact: true }).click();
+  await wait();
+  await p.reload();
+  await wait();
+  console.log(
+    (await rpc("read")).notes.map((n) => [n.quote, n.status]),
+    await p.evaluate(() => CSS.highlights.size),
+  );
+  await shot(p, "highlight");
+  assert(
+    await w.evaluate(
+      async (url) =>
+        (
+          await chrome.scripting.executeScript({
+            target: { tabId: (await chrome.tabs.query({ url }))[0].id },
+            func: () => CSS.highlights.size,
+          })
+        )[0].result > 0,
+      url,
+    ),
+  );
+  await p.evaluate(() => history.pushState({}, "", "/other"));
+  await wait();
+  assert.equal(await p.locator(".float").count(), 0);
+  await p.goBack();
+  await wait();
+  await d.bringToFront();
+  await shot(d, "dashboard");
+  await d.getByLabel("Switch view").click();
+  await shot(d, "list");
+  await d.getByPlaceholder("Search your notebook").fill("yellow");
+  await d.getByText("Mountain trail").click();
+  await d.getByLabel("Title", { exact: true }).fill("Revised");
+  await wait();
+  await d.getByLabel("More", { exact: true }).click();
+  await d.getByLabel("Reminder", { exact: true }).selectOption("time");
+  await wait();
+  await shot(d, "reminder");
+  assert(await w.evaluate((id) => chrome.alarms.get("n:" + id), saved.id));
+  await d.getByLabel("Close", { exact: true }).click();
+  assert.equal(await p.locator("section[id=\""+saved.id+"\"] input[aria-label=Title]").inputValue(), "Revised");
+  await d.getByRole("button", { name: "Archive", exact: true }).last().click();
+  await d.locator("nav").getByText("Archive").click();
+  await d.getByText("Restore").click();
+  await wait();
+  const patch = (patch) => rpc("save", { id: saved.id, patch });
+  await patch({ trash: Date.now() });
+  await d.locator("nav").getByText("Trash").click();
+  await d.getByText("Restore").click();
+  await wait();
+  const notes = (await rpc("read")).notes;
+  assert.equal(notes.find((n) => n.id === saved.id).trash, 0);
+  await rpc("import", { replace: false, file: { version: 1, notes } });
+  assert.equal((await rpc("read")).notes.length, notes.length);
+  for (const setting of [
+    { private: true },
+    { excluded: [new URL(url).origin], private: false },
+  ]) {
+    await rpc("settings", setting);
+    await wait();
+    assert.equal(await p.locator(".float").count(), 0);
+  }
+  await rpc("settings", { excluded: [], theme: "dark" });
+  await wait();
+  await d.getByText("Settings", { exact: true }).click();
+  await shot(d, "settings");
+  const downloading = d.waitForEvent("download");
+  await d.getByText("Export JSON").click();
+  const exported = JSON.parse(
+    readFileSync(await (await downloading).path(), "utf8"),
+  );
+  assert.equal(exported.notes.length, 3);
+  d.once("dialog", (dialog) => dialog.accept("MERGE"));
+  await d
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "notes.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(exported)),
+    });
+  await d.getByText(/3 existing IDs skipped/).waitFor();
+  await p.locator("button").first().click();
+  assert.equal(await p.locator("button").first().innerText(), "123");
+  for (const name of ["popup", "sidepanel", "onboarding"]) {
+    const a = await ctx.newPage();
+    await a.setViewportSize({
+      width: name === "onboarding" ? 1280 : 350,
+      height: 800,
+    });
+    await a.goto(base + "/" + name + ".html");
+    await wait();
+    await shot(a, name);
+    if (name !== "onboarding") {
+      await p.bringToFront();
+      await a.reload();
+      await wait();
+      await shot(a, name + "-site");
+      if (name === "popup") {
+        await a.getByText("Floating note").click();
+        await p.mouse.click(950, 400);
+        await wait();
+        assert.equal((await rpc("read")).notes.length, 4);
+      }
+    }
+  }
+  await rpc("settings", { theme: "light" });
+  await d.bringToFront();
+  await Promise.all([
+    patch({ title: "Concurrent" }),
+    patch({ tags: ["test"] }),
+  ]);
+  const check = (await rpc("read")).notes.find((n) => n.id === saved.id);
+  assert.equal(check.title, "Concurrent");
+  assert.deepEqual(check.tags, ["test"]);
+  for (const count of [1, 10, 50]) {
+    const batch = Array.from({ length: count }, (_, i) => ({
+      ...saved,
+      id: crypto.randomUUID(),
+      title: "Note " + i,
+    }));
+    const start = Date.now();
+    await rpc("import", { file: { version: 1, notes: batch }, replace: true });
+    await p.waitForFunction(
+      (count) =>
+        document
+          .querySelector("web-sticky")
+          ?.shadowRoot.querySelectorAll(".float").length === count,
+      count,
+      { timeout: 20000 },
+    );
+    console.log("Import to overlay", count, Date.now() - start, "ms");
+  }
+  const many = Array.from({ length: 1000 }, (_, i) => {
+    const origin = "https://test" + (i % 20) + ".example";
+    return { ...saved, id: crypto.randomUUID(), origin, url: origin + "/" + i };
+  });
+  await rpc("import", { file: { version: 1, notes: many }, replace: true });
+  assert.equal((await rpc("read")).notes.length, 1000);
+  await ctx.close();
+  manifest.host_permissions = undefined;
+  writeFileSync(file, JSON.stringify(manifest));
+  await launch();
+  const demo = await ctx.newPage();
+  await demo.goto(base + "/demo.html");
+  await demo.locator("web-sticky").waitFor({ state: "attached" });
+  await demo.getByText("new", { exact: true }).click();
+  await demo.mouse.click(160, 300);
+  await demo.locator(".float").waitFor();
+  await shot(demo, "demo");
+  assert.deepEqual(errors, []);
+  console.log("Browser workflow passed");
+} finally {
+  await ctx?.close();
+  server.close();
+}
