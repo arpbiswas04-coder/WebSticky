@@ -1,4 +1,5 @@
-@import "tailwindcss/utilities";
+@import "tailwindcss/utilities" source(none);
+@source "./*.tsx";
 * {
   box-sizing: border-box;
 }
