@@ -1,6 +1,6 @@
 import { reconcile, syncAlarms, retryName } from "../core/reminders";
 import { repository, decodeSettings } from "../core/repository";
-import { clean, matches, type Note } from "../core/model";
+import { schema, clean, matches, type Note } from "../core/model";
 import { pattern, dashboard, savedHosts } from "../core/api";
 import { z } from "zod";
 export default defineBackground(() => {
@@ -135,11 +135,32 @@ export default defineBackground(() => {
       )
     )
       void check("change");
-    for (const t of await chrome.tabs.query({}))
-      if (t.id)
-        void chrome.tabs
-          .sendMessage(t.id, { action: "refresh" })
-          .catch(() => {});
+    // Include both origins when a note moves, and never send note contents to a tab.
+    const affected = new Set<string>();
+    let all = !!changes.settings;
+    for (const [key, c] of Object.entries(changes)) {
+      if (all) break;
+      if (!key.startsWith("n:")) continue;
+      for (const raw of [c.oldValue, c.newValue]) {
+        if (raw === undefined) continue;
+        const parsed = schema.safeParse(raw);
+        if (!parsed.success || parsed.data.scope === "global") {
+          all = true;
+          break;
+        }
+        affected.add(parsed.data.origin);
+      }
+    }
+    if (!all && !affected.size) return;
+    for (const t of await chrome.tabs.query({})) {
+      if (
+        !t.id ||
+        !t.url?.startsWith("http") ||
+        (!all && !affected.has(new URL(t.url).origin))
+      )
+        continue;
+      void chrome.tabs.sendMessage(t.id, { action: "refresh" }).catch(() => {});
+    }
   });
   // Worker activation repairs lost timers without treating a worker wake as browser startup.
   void check("wake");

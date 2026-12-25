@@ -37,7 +37,9 @@ import {
 } from "./model";
 import { Editor } from "./Editor";
 import { download } from "./download";
-import { Preferences } from "./Preferences";
+const Preferences = React.lazy(async () => ({
+  default: (await import("./Preferences")).Preferences,
+}));
 import "@fontsource/poppins/latin-400.css";
 import "@fontsource/poppins/latin-500.css";
 import "@fontsource/poppins/latin-600.css";
@@ -48,7 +50,7 @@ const page = location.pathname.slice(1).split(".")[0],
   demo = page === "demo";
 const logo = (
   <div className="brand row">
-    <img width="32" src="/icon/48.png" />
+    <img alt="" width="32" src="/icon/48.png" />
     WebSticky.
   </div>
 );
@@ -83,10 +85,14 @@ function App() {
     [list, flip] = useState(false),
     [filter, set] = useState<Record<string, string>>({}),
     [sort, order] = useState("updated"),
+    [batch, showBatch] = useState({ key: "", limit: 60 }),
     [selected, choose] = useState<string[]>([]),
     [error, warn] = useState("");
+  const sequence = React.useRef(0);
   async function load() {
+    const request = ++sequence.current;
     const state = await call("read");
+    if (request !== sequence.current) return;
     data(state);
     if (panel || popup) {
       const [t] = await chrome.tabs.query({
@@ -106,7 +112,14 @@ function App() {
   }
   useEffect(() => {
     void load();
-    const update = () => void load();
+    let timer = 0;
+    const update = () => {
+      if (!timer)
+        timer = window.setTimeout(() => {
+          timer = 0;
+          void load();
+        }, 24);
+    };
     chrome.storage.local.onChanged.addListener(update);
     const onTabUpdate = (
       _id: number,
@@ -125,6 +138,8 @@ function App() {
       ? import("./Overlay").then((m) => m.mount())
       : undefined;
     return () => {
+      clearTimeout(timer);
+      sequence.current++;
       chrome.storage.local.onChanged.removeListener(update);
       chrome.tabs.onActivated.removeListener(update);
       chrome.tabs.onUpdated.removeListener(onTabUpdate);
@@ -212,8 +227,8 @@ function App() {
     </div>
   );
   const banner = error && (
-    <button role="alert" onClick={() => warn("")}>
-      {error} ×
+    <button onClick={() => warn("")}>
+      <span role="alert">{error} ×</span>
     </button>
   );
   if (page === "onboarding" || demo)
@@ -426,7 +441,7 @@ function App() {
       if (n.trash || n.archive) return false;
       switch (view) {
         case "Websites":
-          return n.scope !== "global" && origins.includes(n.origin);
+          return n.scope !== "global" && n.origin.startsWith("http");
         case "Pinned":
           return n.pin;
         case "Reminders":
@@ -434,9 +449,9 @@ function App() {
         case "Detached":
           return ["Detached", "Ambiguous"].includes(n.status);
         case "Page":
-          return here.includes(n);
+          return supported && n.scope === "page" && matches(n, url, s);
         case "Website":
-          return site.includes(n) && n.scope === "site";
+          return n.origin === origin && n.scope === "site";
         case "Global":
           return n.scope === "global";
         default:
@@ -463,8 +478,15 @@ function App() {
               ? b.created - a.created
               : b.updated - a.updated,
     );
+  const key = JSON.stringify([view, query, filter, sort, origin]);
+  const limit = batch.key === key ? batch.limit : 60;
   const grouped = view === "Websites" && !filter.origin;
-  const chosen = grouped ? [] : rows.filter((n) => selected.includes(n.id));
+  const groups = grouped ? groupSites(rows) : [];
+  const total = grouped ? groups.length : rows.length;
+  const selection = new Set(selected);
+  const chosen = grouped
+    ? []
+    : rows.slice(0, limit).filter((n) => selection.has(n.id));
   function bulk(trash: boolean) {
     if (
       confirm("Move selected notes to " + (trash ? "trash" : "archive") + "?")
@@ -501,7 +523,12 @@ function App() {
         <span>Filters</span>
         {applied || ""}
       </button>
-      <button aria-label="Switch view" onClick={() => flip(!list)}>
+      <button
+        aria-label="Switch view"
+        aria-pressed={list}
+        title={list ? "Show grid" : "Show list"}
+        onClick={() => flip(!list)}
+      >
         {list ? <LayoutGrid /> : <List />}
       </button>
     </div>
@@ -531,7 +558,7 @@ function App() {
             {swatches}
           </>
         )}
-        <nav>
+        <nav aria-label="Note views">
           {nav.map((v) => {
             return (
               <button
@@ -600,7 +627,9 @@ function App() {
         </div>
         {panel && searchBar}
         {view === "Settings" ? (
-          <Preferences notes={notes} s={s} />
+          <React.Suspense fallback={<p role="status">Loading settings…</p>}>
+            <Preferences notes={notes} s={s} />
+          </React.Suspense>
         ) : (
           <>
             {view === "Overview" && (
@@ -681,6 +710,9 @@ function App() {
                     ? "Recently edited"
                     : "Notes"}{" "}
                 <small>{rows.length}</small>
+                <span className="srOnly" role="status">
+                  {rows.length} matching notes
+                </span>
               </h2>
               {!!(query || applied) && (
                 <button
@@ -758,7 +790,7 @@ function App() {
             )}
             {grouped ? (
               <div className={list ? "list" : "cards"}>
-                {groupSites(rows).map(([origin, items]) => (
+                {groups.slice(0, limit).map(([origin, items]) => (
                   <button
                     className="siteGroup"
                     key={origin}
@@ -794,10 +826,13 @@ function App() {
               </div>
             ) : (
               <div className={list ? "list" : "cards"}>
-                {rows.map((n) => (
+                {rows.slice(0, limit).map((n) => (
                   <section
                     key={n.id}
                     className="card"
+                    aria-label={
+                      n.title || n.plain.slice(0, 60) || "Untitled note"
+                    }
                     data-face={n.face}
                     style={
                       { "--paper": palette[n.color] } as React.CSSProperties
@@ -807,7 +842,7 @@ function App() {
                       <input
                         type="checkbox"
                         aria-label="Select note"
-                        checked={selected.includes(n.id)}
+                        checked={selection.has(n.id)}
                         onChange={(e) =>
                           choose(
                             e.target.checked
@@ -929,13 +964,36 @@ function App() {
                 ))}
               </div>
             )}
+            {total > limit && (
+              <button
+                className="moreResults"
+                onClick={() => {
+                  showBatch({ key, limit: limit + 60 });
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelectorAll<HTMLButtonElement>(
+                        grouped ? ".siteGroup" : ".card .preview",
+                      )
+                      [limit]?.focus(),
+                  );
+                }}
+              >
+                Show more {grouped ? "websites" : "notes"} ({limit} of {total})
+              </button>
+            )}
           </>
         )}
       </article>
       {current && (
         <dialog
+          aria-label={
+            current.title ? "Edit note · " + current.title : "Edit note"
+          }
           ref={(el) => {
-            if (el && !el.open) el.showModal();
+            if (el && !el.open) {
+              el.showModal();
+              el.querySelector("input")?.focus();
+            }
           }}
           onCancel={(e) => {
             e.preventDefault();
@@ -948,7 +1006,10 @@ function App() {
             settings={s}
             key={current.id}
             n={current}
-            close={() => edit("")}
+            close={() => {
+              document.querySelector("dialog")?.close();
+              edit("");
+            }}
             attach={() => jump(current, "reattach")}
           />
         </dialog>

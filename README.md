@@ -20,6 +20,8 @@ A bookmark gets you back to an article. It rarely tells you which sentence made 
 
 ## Features
 
+**In development · v1.6.0** — The dashboard loads 60 results at a time. Search and filters still cover the full library. Choose **Show more** to focus the first newly loaded note.
+
 **New in v1.5.0** — Reminders stay active after notification until you complete or cancel them. Settings now lets you choose reminder and snooze intervals, automatic display, and the typeface, text size and paper style for new notes.
 
 **Data recovery** — When another editor changes the same field, choose **Conflict · Copy** to save your draft separately. **Export draft** downloads a JSON copy with a new ID for merging later. If storage fills up, keep the editor open, free space in Settings and retry.
@@ -223,11 +225,34 @@ npm.cmd run verify
 npm.cmd run zip
 ```
 
-Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 13 unit tests, 39 integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy, conflicting edits, draft exports, backup restoration, storage quota failures, scheduling and notification recovery. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
+Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 13 unit tests, 40 integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy, conflicting edits, draft exports, backup restoration, storage quota failures, scheduling and notification recovery. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
+
+## Keyboard access
+
+- While placing a floating note, press Enter to place it in the center. In attachment mode use arrow keys to browse common visible elements, then Enter to attach. Escape cancels.
+- Select text and press Alt+F10 while the annotation toolbar is visible to focus its controls. Escape dismisses it.
+- Focus Move or Resize on a floating note and use the arrow keys for 10-pixel changes.
+- The dashboard editor focuses the title on opening. Escape closes the current tool before closing the editor. The extension respects reduced motion.
 
 ## Performance
 
 The editor debounces writes, the overlay batches layout work per frame and mutation scans run only for anchored pages. The workflow exercises 1, 10 and 50 visible cards and 1,000 stored records. Large dynamic documents and repeated text indexing can still be expensive.
+
+### Local Chromium measurements
+
+Single runs in a temporary Windows profile using the production bundle and synthetic notes. These timings include Playwright overhead and depend on system load. Run **npm run verify** to repeat the full workflow.
+
+| Operation | v1.5.0 isolated | v1.6.0 isolated | v1.6.0 full workflow |
+| --- | ---: | ---: | ---: |
+| Replace notes through first render of 1 editor | 79 ms | 43 ms | 57 ms |
+| 10 editors | 184 ms | 96 ms | 78 ms |
+| 50 editors | 509 ms | 234 ms | 280 ms |
+| Open All notes with 1,000 records across 20 sites | 933 ms | 70 ms | 51 ms |
+| Filter to a single title | 174 ms | 31 ms | 35 ms |
+
+The open timing ends when the first card is visible. The initial view mounts 60 cards in v1.6.0 and mounted all 1,000 in v1.5.0. The v1.6.0 test loads another 60 by keyboard before searching. The isolated fixture uses a short plain note. The full workflow reuses a formatted note from earlier tests.
+
+Automated axe-core scans reported no violations in the tested dashboard, editor, settings, floating note, popup, side panel and onboarding states under WCAG 2.0/2.1 A and AA rules. Screen-reader use and broader site compatibility still need manual validation.
 
 ## Known limitations
 

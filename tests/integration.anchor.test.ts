@@ -1,3 +1,4 @@
+import { mutationFilter } from "../core/fingerprint";
 // @vitest-environment jsdom
 import { it, expect } from "vitest";
 import { print, indexText, resolve, snapshot } from "../core/anchor";
@@ -162,4 +163,21 @@ it("prefers a row identity over a shared button test id", () => {
   );
   document.querySelector("section")!.dataset.id = "second";
   expect(resolve(n).status).toBe("Detached");
+});
+it("ignores unrelated animation attributes but watches anchor ancestors and competing targets", () => {
+  const n = note("<section><p>Read</p></section><aside><i></i></aside>");
+  const relevant = mutationFilter([n]);
+  const change = (selector: string) => {
+    const observer = new MutationObserver(() => {});
+    const el = document.querySelector(selector)!;
+    observer.observe(el, { attributes: true });
+    el.classList.add("updated");
+    const [record] = observer.takeRecords();
+    observer.disconnect();
+    return record!;
+  };
+  expect(relevant(change("i"))).toBe(false);
+  expect(relevant(change("section"))).toBe(true);
+  document.querySelector("aside")!.innerHTML = "<p hidden>Read</p>";
+  expect(relevant(change("aside p"))).toBe(true);
 });

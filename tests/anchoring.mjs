@@ -37,7 +37,11 @@ export async function checkAnchors(ctx, w, url, rpc) {
   async function attach() {
     await send("attach");
     await page.getByText(/Esc to cancel/).waitFor();
-    await target.click({ position: { x: 8, y: 8 } });
+    if (page.url().endsWith("?lazy")) {
+      await page.keyboard.press("ArrowDown");
+      await page.getByText(/Choose p/).waitFor();
+      await page.keyboard.press("Enter");
+    } else await target.click({ position: { x: 8, y: 8 } });
     await card.waitFor();
     await page.locator(".warning").waitFor({ state: "detached" });
   }

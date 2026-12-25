@@ -309,3 +309,28 @@ export function score(a: FP, b: FP) {
     (Math.hypot(a.x - b.x, a.y - b.y) < 30 ? 0.02 : 0)
   );
 }
+
+// Quotes depend on document text. For element-only notes ignore unrelated attribute
+// churn while still following target ancestors, siblings, headings and label sources.
+export function mutationFilter(notes: Note[]) {
+  const tags = new Set(
+    notes
+      .map((n) => n.anchor?.tag)
+      .filter((tag): tag is string => !!tag && /^[a-z][a-z0-9-]*$/.test(tag)),
+  );
+  const text = notes.some((n) => n.quote);
+  const targets = [...tags].join(",");
+  const relevant = targets + "," + headings;
+  return (r: MutationRecord) => {
+    const el = r.target instanceof Element ? r.target : r.target.parentElement;
+    if (!el) return true;
+    if (r.type !== "attributes") return !el.closest(unsafe);
+    if (text || !targets || r.attributeName === "id") return true;
+    if (el.closest(relevant) || el.querySelector(relevant)) return true;
+    if (el.parentElement?.querySelector(":scope > :is(" + targets + ")"))
+      return true;
+    return !!(
+      el.closest("[id]") && document.querySelector("[aria-labelledby]")
+    );
+  };
+}

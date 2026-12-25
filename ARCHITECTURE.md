@@ -41,3 +41,9 @@ The element fingerprint includes filtered identifiers, classes, accessible attri
 Text matching indexes eligible text nodes once per pass, pruning hidden and editable subtrees. Exact matches are ranked using up to 24 characters on either side, heading and element identity. If exact matching fails, bounded edit distance can recover small changes to longer selections. The original quote is preserved. Close matches stay ambiguous.
 
 The overlay observes relevant body changes when anchors exist, debounces scans by 180 ms and retries missing initial targets after about 1.1 seconds. URL changes trigger a fresh read. Navigation discards transient state. A worker restart loses its in-memory queue but leaves committed storage intact. Reminder checks use alarms, startup and completed tab loads. Generic notifications use the note ID. A persisted notifiedAt receipt suppresses repeats without marking the task done. An active Chrome notification can cover a missing receipt after interruption. Failed deliveries use retryAt with a five-minute delay. If Chrome dismisses the notification before its receipt is stored, an interrupted write can still cause a repeat.
+
+## Rendering and accessibility
+
+Dashboard results are filtered and sorted before incremental rendering. Settings load on demand. Storage changes notify affected website origins, with broader refreshes for settings and global notes. UI refreshes coalesce over 24 ms. Floating editors keep their state on scroll and use the latest pointer handlers. Element-only annotations can skip irrelevant attribute changes, while text quotes require wider invalidation. Pointer cancellation, blur and unmount release drag listeners.
+
+The browser workflow runs axe-core locally in the test context. It is a development dependency. The extension ships without the audit engine.

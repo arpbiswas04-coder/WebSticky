@@ -347,7 +347,7 @@ article h1 + p {
   min-height: 18px;
 }
 .card > .row small {
-  opacity: 0.75;
+  opacity: 1;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -807,4 +807,12 @@ dialog::backdrop {
 .search input::placeholder {
   color: var(--soft);
   opacity: 1;
+}
+
+.moreResults {
+  display: flex;
+  margin: 20px auto;
+  padding: 10px 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
 }

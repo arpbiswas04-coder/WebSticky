@@ -53,7 +53,10 @@ export async function checkReminders(d, p, rpc, send, saved) {
   await d.getByLabel("More", { exact: true }).click();
   const kind = d.getByLabel("Reminder", { exact: true });
   await kind.selectOption("startup");
-  await d.locator(".reminderFields small").waitFor();
+  await d
+    .locator(".reminderFields small")
+    .filter({ hasText: "Browser opens after" })
+    .waitFor();
   assert.ok(Math.abs((await read()).at - Date.now() - 900000) < 15000);
   await timer(false);
   const dateInput = d.getByLabel("When", { exact: true });

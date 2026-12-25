@@ -157,7 +157,7 @@ dialog .paper {
   outline-offset: -2px;
 }
 .paper .head input:focus-visible {
-  outline: 0;
+  outline: 2px solid #141414;
   box-shadow: 0 1px #14141460;
   border-radius: 0;
 }
@@ -178,7 +178,7 @@ dialog .paper {
   touch-action: none;
 }
 .paper .grip {
-  opacity: 0.65;
+  opacity: 0.9;
 }
 .paper .writing {
   padding: 2px 4px;
@@ -205,7 +205,7 @@ dialog .paper {
   list-style: none;
 }
 .tiptap li[data-checked="true"] > div {
-  opacity: 0.65;
+  opacity: 0.9;
   text-decoration: line-through;
 }
 .tiptap a {
@@ -237,7 +237,7 @@ dialog .paper {
   font-size: 11px;
   padding: 4px 10px;
 }
-.paper .foot [role="status"] {
+.paper .foot .saveState {
   min-width: 0;
   overflow-wrap: anywhere;
   margin-left: auto;
@@ -247,7 +247,7 @@ dialog .paper {
   flex-shrink: 1;
   line-height: 1.15;
 }
-.paper .foot [role="status"] svg {
+.paper .foot .saveState svg {
   width: 13px;
 }
 .paper .foot .resize {
@@ -401,4 +401,10 @@ dialog .paper {
   background: #1414140d;
   border-radius: 12px;
   font-size: 12px;
+}
+
+.paper .tiptap:focus-visible {
+  outline: 2px solid #141414;
+  outline-offset: -2px;
+  border-radius: 5px;
 }

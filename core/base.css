@@ -87,3 +87,29 @@ main,
   line-height: 1.5;
   color: var(--ink);
 }
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:is(main, .overlay) :is(button, input, select):focus-visible {
+  outline: 2px solid #141414;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px white;
+}
+@media (forced-colors: active) {
+  :is(main, .overlay) :focus-visible {
+    outline: 2px solid Highlight !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(main, .overlay) * {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

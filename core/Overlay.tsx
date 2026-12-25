@@ -1,4 +1,5 @@
-﻿import React, { useState, useEffect } from "react";
+import { mutationFilter } from "./fingerprint";
+import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { StickyNote } from "lucide-react";
 import { call, save, type State } from "./api";
@@ -26,6 +27,32 @@ import { SelectionBar } from "./SelectionBar";
 import css from "./overlay.css?inline";
 import regular from "@fontsource/poppins/files/poppins-latin-400-normal.woff2?inline";
 import medium from "@fontsource/poppins/files/poppins-latin-500-normal.woff2?inline";
+// Keep editor state and event handlers intact when only the page geometry changes.
+type EditorProps = React.ComponentProps<typeof Editor>;
+const StableEditor = React.memo(Editor);
+function FloatingEditor(
+  props: Required<
+    Pick<
+      EditorProps,
+      "n" | "settings" | "move" | "resize" | "attach" | "pinPosition"
+    >
+  >,
+) {
+  const latest = React.useRef(props);
+  React.useLayoutEffect(() => {
+    latest.current = props;
+  });
+  const handlers = React.useMemo(
+    () => ({
+      move: (e: React.PointerEvent) => latest.current.move(e),
+      resize: (e: React.PointerEvent) => latest.current.resize(e),
+      attach: () => latest.current.attach(),
+      pinPosition: (pin: boolean) => latest.current.pinPosition(pin),
+    }),
+    [],
+  );
+  return <StableEditor n={props.n} settings={props.settings} {...handlers} />;
+}
 export function mount() {
   if (document.querySelector("web-sticky")) return () => {};
   const host = document.createElement("web-sticky");
@@ -67,6 +94,8 @@ export function mount() {
     highlightStyle.remove();
   }
   function Overlay() {
+    const cancelDrag = React.useRef<() => void>(() => {});
+    useEffect(() => () => cancelDrag.current(), []);
     const [expanded, expand] = useState<string[]>([]);
     const [data, set] = useState<State>({ notes: [], s: defaults }),
       [hits, setHits] = useState<Record<string, Hit>>({}),
@@ -90,8 +119,18 @@ export function mount() {
       hide(undefined);
       expand([]);
     }, [s.autoShow, s.mode]);
+    const targetRef = React.useRef(hover);
+    targetRef.current = hover;
     const route = React.useRef(location.href);
     const request = React.useRef(0);
+    const refreshTimer = React.useRef(0);
+    function enqueueRefresh() {
+      if (!refreshTimer.current)
+        refreshTimer.current = window.setTimeout(() => {
+          refreshTimer.current = 0;
+          void refresh();
+        }, 24);
+    }
     async function refresh() {
       try {
         const token = ++request.current;
@@ -106,11 +145,20 @@ export function mount() {
         }
         const d = await call("read");
         if (stopped || token !== request.current) return;
-        set({
-          s: d.s,
-          notes: d.notes.filter(
-            (n) => !n.trash && !n.archive && matches(n, location.href, d.s),
-          ),
+        set((old) => {
+          const before = new Map(old.notes.map((n) => [n.id, n]));
+          const notes = d.notes
+            .filter(
+              (n) => !n.trash && !n.archive && matches(n, location.href, d.s),
+            )
+            .map((n) => {
+              const prior = before.get(n.id);
+              return prior && JSON.stringify(prior) === JSON.stringify(n)
+                ? prior
+                : n;
+            });
+          const s = JSON.stringify(old.s) === JSON.stringify(d.s) ? old.s : d.s;
+          return { s, notes };
         });
       } catch (e) {
         info(String(e));
@@ -123,6 +171,7 @@ export function mount() {
         chrome.storage.local.onChanged.addListener(changed);
       window.addEventListener("pageshow", changed);
       return () => {
+        clearTimeout(refreshTimer.current);
         window.removeEventListener("pageshow", changed);
         if (location.protocol === "chrome-extension:")
           chrome.storage.local.onChanged.removeListener(changed);
@@ -138,6 +187,7 @@ export function mount() {
         ),
       [notes],
     );
+    const needsLayout = notes.some((n) => !n.pin || n.anchor);
     const latestNotes = React.useRef(notes);
     latestNotes.current = notes;
     useEffect(() => {
@@ -160,7 +210,7 @@ export function mount() {
       const resize = new ResizeObserver(layout);
       function scan(wait = false) {
         resize.disconnect();
-        resize.observe(document.body);
+        if (anchored.length) resize.observe(document.body);
         const scanData = snapshot(),
           index = anchored.some((n) => n.quote)
             ? indexText(scanData.eligible)
@@ -198,17 +248,10 @@ export function mount() {
             scan();
           }, 180);
       }
+      const relevant = mutationFilter(anchored);
       const mo = new MutationObserver((records) => {
-        if (
-          records.some(
-            (r) =>
-              r.type === "attributes" ||
-              !(
-                r.target instanceof Element ? r.target : r.target.parentElement
-              )?.closest(unsafe),
-          )
-        )
-          schedule();
+        if (timer) return;
+        if (records.some(relevant)) schedule();
         else layout();
       });
       const resized = () => {
@@ -226,7 +269,7 @@ export function mount() {
         });
         document.addEventListener("load", resized, true);
       }
-      window.addEventListener("scroll", layout, true);
+      if (needsLayout) window.addEventListener("scroll", layout, true);
       window.addEventListener("resize", resized);
       return () => {
         clearTimeout(timer);
@@ -239,7 +282,7 @@ export function mount() {
         window.removeEventListener("resize", resized);
         document.removeEventListener("load", resized, true);
       };
-    }, [matchingKey, invisible, s.anchorThreshold]);
+    }, [matchingKey, invisible, s.anchorThreshold, needsLayout]);
     function add(p: Partial<Note>) {
       const n = create(location.href, document.title, s);
       void save({
@@ -273,7 +316,7 @@ export function mount() {
       ) {
         if (sender && sender.id !== chrome.runtime.id) return;
         if (m.action === "refresh") {
-          void refresh();
+          enqueueRefresh();
           return;
         }
         if (
@@ -322,21 +365,35 @@ export function mount() {
               return;
             }
             respond?.("ok");
-            t?.animate(
-              [
-                { outline: "3px solid #ffad32", outlineOffset: "4px" },
-                { outline: "3px solid transparent", outlineOffset: "8px" },
-              ],
-              { duration: 1300 },
-            );
-            if (t) t.scrollIntoView({ block: "center" });
-            else if (!n.pin) scrollTo(n.x - 80, n.y - 80);
-            shadow
-              .getElementById(n.id)
-              ?.animate([{ opacity: 0.25 }, { opacity: 1 }], {
-                duration: 650,
-                iterations: 2,
+            const reduce = matchMedia(
+              "(prefers-reduced-motion: reduce)",
+            ).matches;
+            if (!reduce)
+              t?.animate(
+                [
+                  { outline: "3px solid #ffad32", outlineOffset: "4px" },
+                  { outline: "3px solid transparent", outlineOffset: "8px" },
+                ],
+                { duration: 1300 },
+              );
+            if (t)
+              t.scrollIntoView({
+                block: "center",
+                behavior: reduce ? "instant" : "auto",
               });
+            else if (!n.pin)
+              scrollTo({
+                left: n.x - 80,
+                top: n.y - 80,
+                behavior: reduce ? "instant" : "auto",
+              });
+            if (!reduce)
+              shadow
+                .getElementById(n.id)
+                ?.animate([{ opacity: 0.25 }, { opacity: 1 }], {
+                  duration: 650,
+                  iterations: 2,
+                });
           }
         }
         if (["highlight", "annotate"].includes(m.action)) {
@@ -350,7 +407,83 @@ export function mount() {
           else info("Select text first.");
         }
       }
+      let candidate = targetRef.current;
       function key(e: KeyboardEvent) {
+        if (!e.isTrusted || e.isComposing) return;
+        if (e.altKey && e.key === "F10" && !invisible) {
+          const first = shadow.querySelector<HTMLButtonElement>(
+            ".selectionBar button",
+          );
+          if (first) {
+            e.preventDefault();
+            first.focus();
+            return;
+          }
+        }
+        if (
+          mode &&
+          !invisible &&
+          e.target !== host &&
+          !e.ctrlKey &&
+          !e.altKey &&
+          !e.metaKey &&
+          !(e.target instanceof Element && e.target.closest(unsafe))
+        ) {
+          if (mode === "new" && e.key === "Enter") {
+            e.preventDefault();
+            place(
+              document.body,
+              Math.max(8, (innerWidth - s.width) / 2),
+              Math.max(8, (innerHeight - s.height) / 2),
+            );
+            return;
+          }
+          if (mode !== "new") {
+            if (e.key === "Enter" && candidate?.isConnected) {
+              e.preventDefault();
+              place(candidate, 0, 0);
+              return;
+            }
+            if (
+              ["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"].includes(
+                e.key,
+              )
+            ) {
+              e.preventDefault();
+              const { eligible } = snapshot();
+              const walker = document.createTreeWalker(
+                document.body,
+                NodeFilter.SHOW_ELEMENT,
+                {
+                  acceptNode(node) {
+                    const el = node as Element;
+                    if (!eligible(el)) return NodeFilter.FILTER_REJECT;
+                    return el.matches(
+                      "a,button,p,h1,h2,h3,h4,h5,h6,img,li,td,th,pre,blockquote,[role=heading],[role=button]",
+                    ) ||
+                      Array.from(el.childNodes).some(
+                        (t) => t.nodeType === 3 && t.textContent?.trim(),
+                      )
+                      ? NodeFilter.FILTER_ACCEPT
+                      : NodeFilter.FILTER_SKIP;
+                  },
+                },
+              );
+              if (candidate?.isConnected) walker.currentNode = candidate;
+              const forward = e.key === "ArrowDown" || e.key === "ArrowRight";
+              const next = forward ? walker.nextNode() : walker.previousNode();
+              if (next && next !== document.body) {
+                candidate = next as Element;
+                point(candidate);
+                candidate.scrollIntoView({
+                  block: "nearest",
+                  behavior: "instant",
+                });
+              }
+              return;
+            }
+          }
+        }
         if (e.key === "Escape") {
           editHighlights([]);
           pick("");
@@ -362,6 +495,7 @@ export function mount() {
       function move(e: MouseEvent) {
         if (mode && e.target instanceof Element && e.target !== host) {
           const target = e.target.closest(unsafe) ? null : e.target;
+          candidate = target;
           point(target);
         }
       }
@@ -418,15 +552,15 @@ export function mount() {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (e.type !== "click" || !(e.target instanceof Element)) return;
+        place(e.target, e.clientX, e.clientY);
+      }
+      function place(target: Element, x: number, y: number) {
         if (mode === "new")
-          add({
-            x: e.clientX + (s.pin ? 0 : scrollX),
-            y: e.clientY + (s.pin ? 0 : scrollY),
-          });
+          add({ x: x + (s.pin ? 0 : scrollX), y: y + (s.pin ? 0 : scrollY) });
         else {
-          if (!snapshot().eligible(e.target)) return;
+          if (!snapshot().eligible(target)) return;
           const p = {
-            anchor: print(e.target),
+            anchor: print(target),
             quote: null,
             highlight: false,
             mini: false,
@@ -474,8 +608,8 @@ export function mount() {
       if (location.protocol === "chrome-extension:")
         window.addEventListener("practice", demoAction);
       chrome.runtime.onMessage.addListener(action);
-      window.addEventListener("keydown", key);
-      window.addEventListener("mousemove", move, true);
+      window.addEventListener("keydown", key, !!mode);
+      if (mode) window.addEventListener("mousemove", move, true);
       window.addEventListener("mouseup", selected);
       window.addEventListener("keyup", selected);
       const events = ["pointerdown", "mousedown", "click"] as const;
@@ -483,7 +617,7 @@ export function mount() {
       return () => {
         window.removeEventListener("practice", demoAction);
         chrome.runtime.onMessage.removeListener(action);
-        window.removeEventListener("keydown", key);
+        window.removeEventListener("keydown", key, !!mode);
         window.removeEventListener("mousemove", move, true);
         window.removeEventListener("mouseup", selected);
         window.removeEventListener("keyup", selected);
@@ -538,11 +672,18 @@ export function mount() {
         )}
         {mode && (
           <>
-            <div className="banner">
+            <div className="banner" role="status">
               {mode === "new"
-                ? "Click to place"
-                : "Choose " + (hover?.localName || "an element")}{" "}
+                ? "Click to place or press Enter for center"
+                : "Choose " +
+                  (hover?.localName || "an element") +
+                  " · ↑ ↓ to browse · Enter to attach"}{" "}
               · Esc to cancel
+              {hover && mode !== "new" && (
+                <span className="srOnly">
+                  {snapshot().visible(hover).slice(0, 80)}
+                </span>
+              )}
             </div>
             {rect && mode !== "new" && (
               <div
@@ -642,21 +783,39 @@ export function mount() {
               Object.assign(el.style, { left: xx + "px", top: yy + "px" });
               return offsets(n.pin, b, xx, yy);
             }
+            cancelDrag.current();
+            const stop = () => {
+              window.removeEventListener("pointermove", change);
+              window.removeEventListener("pointerup", finish);
+              window.removeEventListener("pointercancel", cancel);
+              window.removeEventListener("blur", cancel);
+              cancelDrag.current = () => {};
+            };
+            const cancel = () => {
+              stop();
+              Object.assign(el.style, {
+                left: left + "px",
+                top: top + "px",
+                width: w + "px",
+                height: height + "px",
+              });
+            };
+            const finish = (ev: PointerEvent) => {
+              stop();
+              void save(n, change(ev)).catch((e) => info(String(e)));
+            };
+            cancelDrag.current = cancel;
             window.addEventListener("pointermove", change);
-            window.addEventListener(
-              "pointerup",
-              (ev) => {
-                window.removeEventListener("pointermove", change);
-                void save(n, change(ev)).catch((e) => info(String(e)));
-              },
-              { once: true },
-            );
+            window.addEventListener("pointerup", finish);
+            window.addEventListener("pointercancel", cancel);
+            window.addEventListener("blur", cancel);
           }
           return (
             <section
               id={n.id}
               key={n.id}
               className="float"
+              aria-label={n.title || "Sticky note"}
               style={{
                 left,
                 top,
@@ -685,7 +844,7 @@ export function mount() {
                       {h?.status || "Waiting"} · Reattach
                     </button>
                   )}
-                  <Editor
+                  <FloatingEditor
                     settings={s}
                     n={n}
                     pinPosition={(pin) => offsets(pin, b, left, top)}

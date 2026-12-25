@@ -250,7 +250,11 @@ export function Editor({
     ],
     content: safe(n.html),
     editorProps: {
-      attributes: { "aria-label": "Note body", role: "textbox" },
+      attributes: {
+        "aria-label": "Note body",
+        role: "textbox",
+        "aria-multiline": "true",
+      },
       transformPastedHTML: safe,
       handleClick: (_, _pos, e) => {
         const link = (e.target as Element).closest("a");
@@ -341,9 +345,11 @@ export function Editor({
           <button
             title="Move with arrow keys"
             aria-label="Move"
+            aria-description="Use arrow keys to move by 10 pixels"
             className="grip"
             onPointerDown={move}
             onKeyDown={(e) => {
+              if (e.key.startsWith("Arrow")) e.preventDefault();
               if (e.key.startsWith("Arrow"))
                 update(
                   {
@@ -398,7 +404,7 @@ export function Editor({
         <button
           title="Note details and actions"
           aria-label="More"
-          aria-pressed={menu}
+          aria-expanded={menu}
           onClick={() => {
             setPanel(menu ? "write" : "details");
           }}
@@ -636,6 +642,7 @@ export function Editor({
               className="formatButton"
               title="Format text"
               aria-label="Format text"
+              aria-expanded={panel === "format"}
               aria-pressed={panel === "format"}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setPanel(panel === "format" ? "write" : "format")}
@@ -654,6 +661,7 @@ export function Editor({
             <button
               title="Note style"
               aria-label="Note style"
+              aria-expanded={styling}
               onClick={() => setPanel("style")}
             >
               <Palette />
@@ -681,22 +689,30 @@ export function Editor({
             Export draft
           </button>
         )}
-        <button onClick={retry} role="status" title={failure.current || state}>
-          {state === "Saved" ? (
-            <>
-              <Check /> Saved
-            </>
-          ) : (
-            state
-          )}
+        <button
+          onClick={retry}
+          className="saveState"
+          title={failure.current || state}
+        >
+          <span role="status">
+            {state === "Saved" ? (
+              <>
+                <Check /> Saved
+              </>
+            ) : (
+              state
+            )}
+          </span>
         </button>
         {resize && (
           <button
             title="Resize with arrow keys"
             aria-label="Resize"
+            aria-description="Use arrow keys to resize by 10 pixels"
             onPointerDown={resize}
             className="resize"
             onKeyDown={(e) => {
+              if (e.key.startsWith("Arrow")) e.preventDefault();
               if (e.key.startsWith("Arrow"))
                 update(
                   {

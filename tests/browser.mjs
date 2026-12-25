@@ -1,3 +1,5 @@
+import { checkAccess } from "./accessibility.mjs";
+import { measure } from "./measure.mjs";
 import { checkReminders, until } from "./reminders.mjs";
 import { checkStorage } from "./storage.mjs";
 import { checkAnchors } from "./anchoring.mjs";
@@ -200,6 +202,7 @@ try {
   await open();
   assert.equal(await title().inputValue(), saved.title);
   console.log("Persistence OK");
+  await checkAccess(d, p, send, ctx, base);
   await send("attach");
   await p
     .locator("p")
@@ -246,6 +249,10 @@ try {
     }),
   );
   await shot(p, "toolbar-narrow");
+  await p.keyboard.press("Alt+F10");
+  assert.ok(
+    await toolbar.evaluate((el) => el.contains(el.getRootNode().activeElement)),
+  );
   await p.keyboard.press("Escape");
   await toolbar.waitFor({ state: "detached" });
   await p.setViewportSize({ width: 1280, height: 800 });
@@ -471,31 +478,7 @@ try {
   assert.deepEqual(check.tags, ["test"]);
   await checkReminders(d, p, rpc, send, saved);
   await checkStorage(d, rpc, saved);
-  for (const count of [1, 10, 50]) {
-    const batch = Array.from({ length: count }, (_, i) => ({
-      ...saved,
-      id: crypto.randomUUID(),
-      title: "Note " + i,
-    }));
-    const start = Date.now();
-    await rpc("import", { file: { version: 1, notes: batch }, replace: true });
-    await p.waitForFunction(
-      (count) =>
-        document
-          .querySelector("web-sticky")
-          ?.shadowRoot.querySelectorAll(".float").length === count,
-      count,
-      { timeout: 20000 },
-    );
-    console.log("Import to overlay", count, Date.now() - start, "ms");
-  }
-  await d.locator("nav").getByText("Websites", { exact: true }).click();
-  const many = Array.from({ length: 1000 }, (_, i) => {
-    const origin = "https://test" + (i % 20) + ".example";
-    return { ...saved, id: crypto.randomUUID(), origin, url: origin + "/" + i };
-  });
-  await rpc("import", { file: { version: 1, notes: many }, replace: true });
-  assert.equal((await rpc("read")).notes.length, 1000);
+  await measure(d, p, rpc, saved);
   await d.locator(".siteGroup").nth(19).waitFor();
   assert.equal(await d.locator(".siteGroup").count(), 20);
   await d.getByPlaceholder("Search your notebook").fill("test12.example");

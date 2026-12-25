@@ -65,9 +65,19 @@ export function SelectionBar({
       ref={ref}
       className="selectionBar"
       role="group"
+      aria-keyshortcuts="Alt+F10"
       aria-label={existing ? "Edit highlight" : "Annotate selected text"}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          dismiss();
+        }
+      }}
       onMouseDown={(e) => e.preventDefault()}
     >
+      <span className="srOnly" role="status">
+        Press Alt F10 for annotation tools.
+      </span>
       <div className="row selectionActions">
         {next && (
           <button title="Next overlapping highlight" onClick={next.cycle}>

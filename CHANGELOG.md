@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0 • Unreleased
+
+- Render dashboard results in groups of 60, load preferences on demand and reuse unchanged floating editors during layout updates.
+- Batch storage refreshes and filter irrelevant DOM changes for element annotations.
+- Add keyboard placement and attachment, annotation toolbar focus, named editor dialogs, visible focus and reduced motion.
+- Add automated accessibility checks and browser timings for 1, 10 and 50 editors and 1,000 stored notes.
+
 ## 1.5.0 • Chrome beta
 
 - Keep notified reminders active until completion. Snooze, reschedule, cancel or reopen from the editor.
