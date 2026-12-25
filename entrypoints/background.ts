@@ -1,5 +1,6 @@
+import { reconcile, syncAlarms, retryName } from "../core/reminders";
 import { repository, decodeSettings } from "../core/repository";
-import { schema, due, clean, matches, type Note } from "../core/model";
+import { clean, matches, type Note } from "../core/model";
 import { pattern, dashboard, savedHosts } from "../core/api";
 import { z } from "zod";
 export default defineBackground(() => {
@@ -96,48 +97,52 @@ export default defineBackground(() => {
     serial(() => serve(m, s)).then(reply, (e) => reply({ error: String(e) }));
     return true;
   });
+  function check(event: string) {
+    return serial(async () => {
+      const { notes, s } = await read();
+      await reconcile(notes, s, event, {
+        active: async () => Object.keys(await chrome.notifications.getAll()),
+        notify: (id) =>
+          chrome.notifications.create(id, {
+            type: "basic",
+            iconUrl: "icon/128.png",
+            title: "WebSticky reminder",
+            message: "Open your notebook to review this reminder.",
+          }),
+        clear: (id) => chrome.notifications.clear(id),
+        persist: (n) => repo.write({ ["n:" + n.id]: n }),
+        schedule: (wanted) => syncAlarms(wanted, chrome.alarms),
+      });
+    }).catch(async () => {
+      await chrome.alarms.create(retryName, { when: Date.now() + 300000 });
+    });
+  }
   db.onChanged.addListener(async (changes) => {
+    if (
+      Object.entries(changes).some(
+        ([key, c]) =>
+          key === "settings" ||
+          (key.startsWith("n:") &&
+            ["alarm", "archive", "trash"].some(
+              (field) =>
+                JSON.stringify(
+                  (c.oldValue as Record<string, unknown> | undefined)?.[field],
+                ) !==
+                JSON.stringify(
+                  (c.newValue as Record<string, unknown> | undefined)?.[field],
+                ),
+            )),
+      )
+    )
+      void check("change");
     for (const t of await chrome.tabs.query({}))
       if (t.id)
         void chrome.tabs
           .sendMessage(t.id, { action: "refresh" })
           .catch(() => {});
-    for (const [key, c] of Object.entries(changes))
-      if (key.startsWith("n:")) {
-        const n = schema.safeParse(c.newValue).data;
-        const a =
-          n && key === "n:" + n.id && !n.archive && !n.trash ? n.alarm : null;
-        if (a?.kind === "time" && !a.done)
-          await chrome.alarms.create(key, {
-            when: Math.max(Date.now() + 500, a.at),
-          });
-        else await chrome.alarms.clear(key);
-      }
   });
-  function check(event: string) {
-    return serial(async () => {
-      const { notes, s } = await read();
-      if (!s.notify) return;
-      for (const n of notes)
-        if (due(n, event)) {
-          await chrome.notifications.create(n.id, {
-            type: "basic",
-            iconUrl: "icon/128.png",
-            title: "WebSticky reminder",
-            message: "Open your notebook to review this reminder.",
-          });
-          await repo.write({
-            ["n:" + n.id]: { ...n, alarm: { ...n.alarm, done: true } },
-          });
-        } else if (
-          n.alarm?.kind === "time" &&
-          !n.alarm.done &&
-          n.alarm.at > Date.now() &&
-          event === "startup"
-        )
-          await chrome.alarms.create("n:" + n.id, { when: n.alarm.at });
-    });
-  }
+  // Worker activation repairs lost timers without treating a worker wake as browser startup.
+  void check("wake");
   chrome.permissions.onRemoved.addListener(async () => {
     for (const r of await chrome.scripting.getRegisteredContentScripts())
       if (
@@ -147,7 +152,9 @@ export default defineBackground(() => {
         await chrome.scripting.unregisterContentScripts({ ids: [r.id] });
   });
   chrome.runtime.onStartup.addListener(() => void check("startup"));
-  chrome.alarms.onAlarm.addListener(() => void check("time"));
+  chrome.alarms.onAlarm.addListener((a) => {
+    if (a.name.startsWith("n:") || a.name === retryName) void check("time");
+  });
   chrome.notifications.onClicked.addListener((id) => void dashboard(id));
   chrome.tabs.onUpdated.addListener((id, change, t) => {
     if (change.url)

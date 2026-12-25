@@ -70,7 +70,7 @@ export function mount() {
     const [expanded, expand] = useState<string[]>([]);
     const [data, set] = useState<State>({ notes: [], s: defaults }),
       [hits, setHits] = useState<Record<string, Hit>>({}),
-      [hidden, hide] = useState(false),
+      [hidden, hide] = useState<boolean>(),
       [mode, pick] = useState(""),
       [hover, point] = useState<Element | null>(null),
       [selection, select] = useState<Range | null>(null),
@@ -83,9 +83,13 @@ export function mount() {
       off = s.private || s.excluded.includes(location.origin),
       invisible =
         off ||
-        hidden ||
+        (hidden ?? s.autoShow === false) ||
         s.hidden.includes(clean(location.href)) ||
         s.mode === "hidden";
+    useEffect(() => {
+      hide(undefined);
+      expand([]);
+    }, [s.autoShow, s.mode]);
     const route = React.useRef(location.href);
     const request = React.useRef(0);
     async function refresh() {
@@ -93,6 +97,7 @@ export function mount() {
         const token = ++request.current;
         if (route.current !== location.href) {
           route.current = location.href;
+          hide(undefined);
           select(null);
           editHighlights([]);
           point(null);
@@ -271,15 +276,30 @@ export function mount() {
           void refresh();
           return;
         }
+        if (
+          m.action === "jump" &&
+          invisible &&
+          hidden === undefined &&
+          s.autoShow === false &&
+          !off &&
+          s.mode !== "hidden" &&
+          !s.hidden.includes(clean(location.href))
+        ) {
+          hide(false);
+          respond?.("wait");
+          return;
+        }
         if (m.action === "jump" && invisible) {
           respond?.("hidden");
           return;
         }
         if (off) return;
         if (m.action === "toggle") {
-          hide(!hidden);
+          hide(!(hidden ?? s.autoShow === false));
           return;
         }
+        if (["page", "highlight", "annotate", "reattach"].includes(m.action))
+          hide(false);
         if (m.action === "new" || m.action === "attach") {
           hide(false);
           pick(m.action);
@@ -666,6 +686,7 @@ export function mount() {
                     </button>
                   )}
                   <Editor
+                    settings={s}
                     n={n}
                     pinPosition={(pin) => offsets(pin, b, left, top)}
                     move={(e) => drag(e)}

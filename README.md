@@ -96,7 +96,7 @@ Load **.output/chrome-mv3** using the same Chrome instructions. For live develop
 3. **Return.** Revisit the matching URL. If a target has disappeared, open Dashboard → Detached, inspect the captured text in More and choose Reattach on the original site or Float to remove the link.
 4. **Choose scope.** In the side panel select Page, Website or Global before creating a note. Website notes share an origin. Dashboard creation defaults to Global. Showing global notes on enabled websites is optional.
 5. **Find notes.** Open Dashboard from the popup. Search titles, body text, captured passages, URLs, tags or collections. Use the site, color, tag, collection and date filters. Use Jump to return to a target. Archive and Trash support restoration.
-6. **Set reminders.** Open More, select a reminder type and choose a time if required. Use Complete, Snooze or No reminder to manage it. Chrome and OS notification settings affect delivery.
+6. **Set reminders.** Open More, select a reminder type and choose a time if required. Choose When to reschedule in local time. Next website visit uses the original website. Browser opens after waits for the first browser startup after your chosen time. Snooze sets a new timed alert. Notifications leave a task active until you choose Complete or Cancel reminder. Reopen starts a new reminder. Paused reminders are checked when alerts resume. Chrome and OS settings affect delivery.
 7. **Back up.** In Settings choose Export JSON. Export Markdown creates a readable copy. For JSON import, MERGE skips known IDs and REPLACE removes notes missing from the file. Export a separate backup first. In v1.4.0, **Restore previous notes** swaps your current notes with the snapshot from the last replacement. This includes archived and trashed notes. Settings and permissions are separate.
 8. **Hide notes.** Use Hide page notes, Presentation for the current tab, or Settings → Private before opening a sensitive site. Change shortcuts at `chrome://extensions/shortcuts`. Default requests are Alt+Shift+N for placement, Y for visibility, U for picking and L for the dashboard, each with Alt+Shift.
 
@@ -221,7 +221,7 @@ npm.cmd run verify
 npm.cmd run zip
 ```
 
-Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 13 unit tests, 30 integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy, conflicting edits, draft exports, backup restoration and storage quota failures. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
+Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 13 unit tests, 39 integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy, conflicting edits, draft exports, backup restoration, storage quota failures, scheduling and notification recovery. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
 
 ## Performance
 

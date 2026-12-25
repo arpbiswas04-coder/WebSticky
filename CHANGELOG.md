@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 • Unreleased
+
+- Keep notified reminders active until completion. Snooze, reschedule, cancel or reopen from the editor.
+- Repair missing timers on worker activation and retry failed notifications. Preserve pending visits and browser openings while notifications are paused.
+- Choose default note typography, paper, automatic display, reminder timing and snooze duration. Inspect current keyboard shortcuts in Settings.
+
 ## 1.4.0 • Chrome beta
 
 - Detect conflicting edits, retry failed saves and export or copy a draft.

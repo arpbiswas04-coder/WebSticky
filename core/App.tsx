@@ -1,4 +1,5 @@
-﻿import React, { useEffect, useState } from "react";
+import { reminderLabel, reminderOrder } from "./reminders";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Plus,
@@ -356,7 +357,9 @@ function App() {
               />
             </label>
             {!excluded && !s.private && s.mode === "hidden" && (
-              <button onClick={() => configure({ mode: "full" })}>
+              <button
+                onClick={() => configure({ mode: "full", autoShow: true })}
+              >
                 Show notes globally
               </button>
             )}
@@ -395,7 +398,9 @@ function App() {
                 >
                   {s.hidden.includes(clean(url)) ? "Show" : "Hide"} page notes
                 </button>
-                <button onClick={() => command("toggle")}>Presentation</button>
+                <button onClick={() => command("toggle")}>
+                  {s.autoShow === false ? "Show / hide notes" : "Presentation"}
+                </button>
               </>
             )}
             {s.private && <p>Private mode is on.</p>}
@@ -453,7 +458,7 @@ function App() {
         : sort === "origin"
           ? a.origin.localeCompare(b.origin)
           : sort === "alarm"
-            ? (a.alarm?.at || Infinity) - (b.alarm?.at || Infinity)
+            ? reminderOrder(a) - reminderOrder(b)
             : sort === "created"
               ? b.created - a.created
               : b.updated - a.updated,
@@ -505,6 +510,8 @@ function App() {
     ...new Set(active.map((n) => n.collection).filter(Boolean)),
   ].sort();
   function navigate(v: string, collection = "") {
+    if (v === "Reminders") order("alarm");
+    else if (view === "Reminders") order("updated");
     go(v);
     set({ collection });
     choose([]);
@@ -847,12 +854,7 @@ function App() {
                       {n.collection && <b>{n.collection} · </b>}
                       {n.tags.map((t) => "#" + t + " ")}
                       {n.anchor && n.status !== "Attached" && n.status}{" "}
-                      {n.alarm &&
-                        (n.alarm.done
-                          ? "Done"
-                          : n.alarm.kind === "visit"
-                            ? "Next visit"
-                            : new Date(n.alarm.at).toLocaleString())}
+                      {n.alarm && reminderLabel(n.alarm)}
                     </small>
                     <footer>
                       <time>
@@ -943,6 +945,7 @@ function App() {
           }}
         >
           <Editor
+            settings={s}
             key={current.id}
             n={current}
             close={() => edit("")}

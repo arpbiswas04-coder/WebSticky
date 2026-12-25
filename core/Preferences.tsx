@@ -1,9 +1,15 @@
-import { backup } from "./model";
+import { backup, styles } from "./model";
 import React, { useState } from "react";
 import { call, configure, type State } from "./api";
 import { Colors } from "./Editor";
 import { download, fileDownload } from "./download";
 export function Preferences({ notes, s }: State) {
+  const [shortcuts, showShortcuts] = useState<chrome.commands.Command[]>([]);
+  const [permission, showPermission] = useState("");
+  React.useEffect(() => {
+    void chrome.commands.getAll().then(showShortcuts);
+    void chrome.notifications.getPermissionLevel().then(showPermission);
+  }, []);
   const limit = chrome.storage.local.QUOTA_BYTES;
   const [diagnosis, inspect] = useState<{
     damaged: Record<string, unknown>;
@@ -45,6 +51,43 @@ export function Preferences({ notes, s }: State) {
                 ? ["light", "dark", "system"]
                 : ["full", "markers", "hidden"]
               ).map((v) => (
+                <option key={v} value={v}>
+                  {
+                    {
+                      full: "Full notes",
+                      markers: "Compact markers",
+                      hidden: "Hidden",
+                      system: "System",
+                      light: "Light",
+                      dark: "Dark",
+                    }[v]
+                  }
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <label>
+          Show notes automatically on page load
+          <input
+            type="checkbox"
+            checked={s.autoShow !== false}
+            disabled={s.mode === "hidden"}
+            onChange={(e) => configure({ autoShow: e.target.checked })}
+          />
+        </label>
+        <p>
+          When automatic display is off, use Show / hide notes in the popup to
+          reveal them on this page.
+        </p>
+        {(["face", "size", "sheet"] as const).map((key, i) => (
+          <label key={key}>
+            {["Default typeface", "Default text size", "Default paper"][i]}
+            <select
+              value={s[key] ?? ["Modern", "Medium", "Plain"][i]}
+              onChange={(e) => configure({ [key]: e.target.value })}
+            >
+              {styles[key].map((v) => (
                 <option key={v}>{v}</option>
               ))}
             </select>
@@ -76,7 +119,7 @@ export function Preferences({ notes, s }: State) {
           private: "Private • side panel only on websites",
           pin: "Pin new floating notes",
           toolbar: "Selection toolbar",
-          notify: "Reminder notifications",
+
           fragment: "Match URL fragments",
           global: "Show global notes on enabled sites",
         }).map(([k, label]) => (
@@ -105,7 +148,65 @@ export function Preferences({ notes, s }: State) {
           Strict matching requires stronger evidence before moving a note. Close
           matches stay available for manual reattachment.
         </p>
-        <p>Reminders may arrive late while Chrome is closed or asleep.</p>
+      </section>
+      <section className="box">
+        <h2>Reminders</h2>
+        <label>
+          Reminder notifications
+          <input
+            type="checkbox"
+            checked={s.notify}
+            onChange={(e) => configure({ notify: e.target.checked })}
+          />
+        </label>
+        {permission === "denied" && (
+          <p role="alert">
+            Chrome has blocked notifications. Check your browser and system
+            notification permissions.
+          </p>
+        )}
+        {!s.notify && (
+          <p>
+            Alerts are paused. Pending reminders will be checked when you turn
+            notifications back on.
+          </p>
+        )}
+        {(["lead", "snooze"] as const).map((key) => (
+          <label key={key}>
+            {key === "lead" ? "New reminder in" : "Snooze duration"}
+            <select
+              value={s[key] ?? (key === "lead" ? 60 : 10)}
+              onChange={(e) => configure({ [key]: Number(e.target.value) })}
+            >
+              {[5, 10, 15, 30, 60, 120, 240, 1440].map((m) => (
+                <option key={m} value={m}>
+                  {m === 1440
+                    ? "1 day"
+                    : m === 60
+                      ? "1 hour"
+                      : m > 60
+                        ? m / 60 + " hours"
+                        : m + " minutes"}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <p>
+          Alerts may arrive late when Chrome is closed or your device is asleep.
+          Times use your local time zone. Notifications keep note text private.
+        </p>
+      </section>
+      <section className="box">
+        <h2>Keyboard shortcuts</h2>
+        {shortcuts
+          .filter((c) => c.description)
+          .map((c) => (
+            <label key={c.name}>
+              {c.description}
+              <kbd>{c.shortcut || "Unassigned"}</kbd>
+            </label>
+          ))}
         <button
           onClick={() =>
             chrome.tabs.create({ url: "chrome://extensions/shortcuts" })

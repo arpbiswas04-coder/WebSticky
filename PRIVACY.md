@@ -6,7 +6,7 @@ When you create an annotation, local data can include the page title, a cleaned 
 
 On-page content is shared with the website environment. The shadow root is not a security boundary. A site could inspect, alter or record displayed notes or typing. Use Settings → Private before visiting sensitive sites. This suppresses overlays and leaves extension views available. Disable access completely in Chrome extension details. Exclusions alone suppress display without revoking browser permissions.
 
-Local storage and downloaded backups are not encrypted by WebSticky. Protect the browser profile and backup files. Archived and trashed notes remain recoverable. Settings → Reset local data clears extension records. Uninstalling normally removes extension storage. Delete exported files separately. Reminder notifications use a generic message.
+Local storage and downloaded backups are not encrypted by WebSticky. Protect the browser profile and backup files. Archived and trashed notes remain recoverable. Settings → Reset local data clears extension records. Uninstalling normally removes extension storage. Delete exported files separately. Reminder notifications use a generic message. Delivery and retry times are stored locally with the reminder and included in JSON backups.
 
 ## Browser permissions and portability
 

@@ -1,3 +1,4 @@
+import { ReminderControls } from "./ReminderControls";
 import { download } from "./download";
 import React, { useState, useEffect, useRef } from "react";
 import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
@@ -24,7 +25,14 @@ import {
   X,
 } from "lucide-react";
 import { save } from "./api";
-import { colorOrder, colorNames, palette, type Note } from "./model";
+import {
+  colorOrder,
+  colorNames,
+  palette,
+  styles,
+  type Settings,
+  type Note,
+} from "./model";
 export function Colors({
   value,
   set,
@@ -117,6 +125,7 @@ const tools = [
   { icon: Redo, label: "Redo", mark: null, command: "redo" },
 ] as const;
 export function Editor({
+  settings,
   n,
   close,
   move,
@@ -125,6 +134,7 @@ export function Editor({
   attach,
 }: {
   n: Note;
+  settings: Settings;
   close?: () => void;
   move?: (e: React.PointerEvent) => void;
   resize?: (e: React.PointerEvent) => void;
@@ -493,11 +503,7 @@ export function Editor({
               aria-label={["Typeface", "Text size", "Paper"][i]}
               key={key}
             >
-              {[
-                ["Modern", "Serif", "Mono", "Handwritten"],
-                ["Small", "Medium", "Large"],
-                ["Plain", "Ruled", "Dots", "Grid"],
-              ][i]!.map((value, j) => (
+              {styles[key].map((value, j) => (
                 <button
                   key={value}
                   title={value}
@@ -556,81 +562,11 @@ export function Editor({
               <option value="global">Global</option>
             </select>
           )}
-          <select
-            aria-label="Reminder"
-            value={n.alarm?.kind || ""}
-            onChange={(e) =>
-              update(
-                {
-                  alarm: e.target.value
-                    ? {
-                        kind: e.target.value as "time",
-                        at: Date.now() + 3600000,
-                        done: false,
-                      }
-                    : null,
-                },
-                true,
-              )
-            }
-          >
-            <option value="">No reminder</option>
-            <option value="time">At time</option>
-            <option value="visit">Next website visit</option>
-            <option value="startup">Browser opens after</option>
-          </select>
-          {n.alarm && (
-            <>
-              {n.alarm.kind !== "visit" && (
-                <input
-                  type="datetime-local"
-                  aria-label="When"
-                  value={new Date(
-                    n.alarm.at -
-                      new Date(n.alarm.at).getTimezoneOffset() * 60000,
-                  )
-                    .toISOString()
-                    .slice(0, 16)}
-                  onChange={(e) => {
-                    if (e.target.value)
-                      update(
-                        {
-                          alarm: {
-                            ...n.alarm!,
-                            at: new Date(e.target.value).getTime(),
-                            done: false,
-                          },
-                        },
-                        true,
-                      );
-                  }}
-                />
-              )}
-              <button
-                onClick={() =>
-                  update({ alarm: { ...n.alarm!, done: !n.alarm!.done } }, true)
-                }
-              >
-                {n.alarm.done ? "Reopen" : "Complete"}
-              </button>
-              <button
-                onClick={() =>
-                  update(
-                    {
-                      alarm: {
-                        kind: "time",
-                        at: Date.now() + 600000,
-                        done: false,
-                      },
-                    },
-                    true,
-                  )
-                }
-              >
-                Snooze 10 min
-              </button>
-            </>
-          )}
+          <ReminderControls
+            note={n}
+            settings={settings}
+            change={(alarm) => update({ alarm }, true)}
+          />
           {n.anchor && (
             <>
               <blockquote>{n.quote?.exact || n.anchor.text}</blockquote>

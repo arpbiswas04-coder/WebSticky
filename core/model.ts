@@ -80,6 +80,8 @@ export const reminder = z.object({
   kind: z.enum(["time", "visit", "startup"]),
   at: date,
   done: z.boolean(),
+  notifiedAt: date.optional(),
+  retryAt: date.optional(),
 });
 // Names are the identifiers in version 1 backups. Empty collection means unfiled.
 export const tag = z.string().max(8192);
@@ -92,7 +94,21 @@ export const websiteExclusion = str.refine((value) => {
     return false;
   }
 });
+export const styles = {
+  face: ["Modern", "Serif", "Mono", "Handwritten"],
+  size: ["Small", "Medium", "Large"],
+  sheet: ["Plain", "Ruled", "Dots", "Grid"],
+} as const;
+const appearance = {
+  face: z.enum(styles.face).optional(),
+  size: z.enum(styles.size).optional(),
+  sheet: z.enum(styles.sheet).optional(),
+};
 export const settings = z.object({
+  ...appearance,
+  snooze: z.number().int().min(1).max(1440).optional(),
+  lead: z.number().int().min(1).max(10080).optional(),
+  autoShow: z.boolean().optional(),
   theme: z.enum(["system", "light", "dark"]),
   color: z
     .number()
@@ -146,9 +162,7 @@ export const schema = z.object({
   origin: str,
   page: str,
   color: settings.shape.color,
-  face: z.enum(["Modern", "Serif", "Mono", "Handwritten"]).optional(),
-  size: z.enum(["Small", "Medium", "Large"]).optional(),
-  sheet: z.enum(["Plain", "Ruled", "Dots", "Grid"]).optional(),
+  ...appearance,
   x: num,
   y: num,
   width: settings.shape.width,
@@ -188,6 +202,9 @@ export function create(
     html: "",
     plain: "",
     color: s.color,
+    face: s.face,
+    size: s.size,
+    sheet: s.sheet,
     x: 42,
     y: 80,
     width: s.width,
@@ -289,11 +306,14 @@ export function due(n: Note, event: string, now = Date.now()) {
   return (
     !!a &&
     !a.done &&
+    !a.notifiedAt &&
     !n.archive &&
     !n.trash &&
-    (a.kind === "visit"
-      ? event === n.origin
-      : a.at <= now && (a.kind === "time" || event === "startup"))
+    (a.retryAt
+      ? a.retryAt <= now
+      : a.kind === "visit"
+        ? event === n.origin
+        : a.at <= now && (a.kind === "time" || event === "startup"))
   );
 }
 export const clamp = (x: number, max: number) => Math.max(0, Math.min(max, x));

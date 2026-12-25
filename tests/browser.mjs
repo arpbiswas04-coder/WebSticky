@@ -1,3 +1,4 @@
+import { checkReminders, until } from "./reminders.mjs";
 import { checkStorage } from "./storage.mjs";
 import { checkAnchors } from "./anchoring.mjs";
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= resolve(".venv/playwright");
@@ -172,8 +173,26 @@ try {
   await p.close();
   await open();
   assert.equal(await title().inputValue(), saved.title);
+  const future = Date.now() + 3600000;
+  await rpc("save", {
+    id: saved.id,
+    patch: { alarm: { kind: "time", at: future, done: false } },
+  });
+  await until(
+    d,
+    async (key) => !!(await chrome.alarms.get(key)),
+    "n:" + saved.id,
+  );
+  await w.evaluate((key) => chrome.alarms.clear(key), "n:" + saved.id);
   await ctx.close();
   await launch();
+  await until(
+    d,
+    async (key) => !!(await chrome.alarms.get(key)),
+    "n:" + saved.id,
+  );
+  assert.equal((await rpc("read")).notes[0].alarm.at, future);
+  await rpc("save", { id: saved.id, patch: { alarm: null } });
   assert.ok(
     (await w.evaluate(() => chrome.scripting.getRegisteredContentScripts()))
       .length,
@@ -450,6 +469,7 @@ try {
   const check = (await rpc("read")).notes.find((n) => n.id === saved.id);
   assert.equal(check.title, "Concurrent");
   assert.deepEqual(check.tags, ["test"]);
+  await checkReminders(d, p, rpc, send, saved);
   await checkStorage(d, rpc, saved);
   for (const count of [1, 10, 50]) {
     const batch = Array.from({ length: count }, (_, i) => ({

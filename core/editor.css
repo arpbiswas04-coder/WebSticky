@@ -375,3 +375,30 @@ dialog .paper {
     padding: 0;
   }
 }
+
+.paper .reminderFields {
+  display: grid;
+  gap: 8px;
+  border-block: 1px solid #14141422;
+  padding: 10px 0;
+  min-width: 0;
+}
+.paper .reminderFields label {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 1fr;
+}
+.paper .reminderFields :is(input, select) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.paper .reminderFields .row {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.paper .reminderFields button {
+  background: #1414140d;
+  border-radius: 12px;
+  font-size: 12px;
+}
