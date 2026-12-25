@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 • Unreleased
+## 1.4.0 • Chrome beta
 
 - Detect conflicting edits, retry failed saves and export or copy a draft.
 - Restore the previous note set after a replacement import, inspect storage usage and export unreadable records.

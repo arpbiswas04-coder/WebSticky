@@ -4,11 +4,11 @@
 
 **Make the internet your personal notebook.**
 
-![Version](https://img.shields.io/badge/version-1.3.0%20beta-FFCA73)
+![Version](https://img.shields.io/badge/version-1.4.0%20beta-FFCA73)
 ![Chrome](https://img.shields.io/badge/Chrome-Manifest%20V3-236449)
 ![TypeScript](https://img.shields.io/badge/TypeScript-React-315c99)
 
-**[Download WebSticky v1.3.0 for Chrome](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.3.0/WebSticky-v1.3.0-chrome.zip)** · [Release notes](https://github.com/arpbiswas04-coder/WebSticky/releases/tag/v1.3.0) · [SHA-256 checksum](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.3.0/WebSticky-v1.3.0-chrome.zip.sha256)
+**[Download WebSticky v1.4.0 for Chrome](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.4.0/WebSticky-v1.4.0-chrome.zip)** · [Release notes](https://github.com/arpbiswas04-coder/WebSticky/releases/tag/v1.4.0) · [SHA-256 checksum](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.4.0/WebSticky-v1.4.0-chrome.zip.sha256)
 
 [Install](#installation) · [Upgrade](#upgrading) · [Features](#features) · [Build](#build-from-source) · [Architecture](#system-architecture) · [Contribute](CONTRIBUTING.md)
 
@@ -20,9 +20,9 @@ A bookmark gets you back to an article. It rarely tells you which sentence made 
 
 ## Features
 
-**In development · v1.4.0** — When another editor changes the same field, choose **Conflict · Copy** to save your draft separately. **Export draft** downloads a JSON copy with a new ID for merging later. If storage fills up, keep the editor open, free space in Settings and retry.
+**New in v1.4.0** — When another editor changes the same field, choose **Conflict · Copy** to save your draft separately. **Export draft** downloads a JSON copy with a new ID for merging later. If storage fills up, keep the editor open, free space in Settings and retry.
 
-**New in v1.3.0** — Open Websites to browse notes by origin. Each group shows note and page counts with a preview of note colors. Search across fields with words in any order, including accented text and #tags. In the side panel, choose All to search across sites. Select a linked note to jump to its location or use the pencil to edit it. Global and unresolved notes open for editing.
+Open Websites to browse notes by origin. Each group shows note and page counts with a preview of note colors. Search across fields with words in any order, including accented text and #tags. In the side panel, choose All to search across sites. Select a linked note to jump to its location or use the pencil to edit it. Global and unresolved notes open for editing.
 
 | Task | Tools |
 | --- | --- |
@@ -57,8 +57,8 @@ Screenshots use a local test article and fictional data. The popup and panel wer
 
 ### Ready-to-use extension
 
-1. Download [WebSticky-v1.3.0-chrome.zip](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.3.0/WebSticky-v1.3.0-chrome.zip). GitHub's automatic **Source code** archives require a build.
-2. To verify the download in PowerShell, run `Get-FileHash .\WebSticky-v1.3.0-chrome.zip -Algorithm SHA256` and compare the hash with the checksum under [release assets](https://github.com/arpbiswas04-coder/WebSticky/releases/tag/v1.3.0).
+1. Download [WebSticky-v1.4.0-chrome.zip](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.4.0/WebSticky-v1.4.0-chrome.zip). GitHub's automatic **Source code** archives require a build.
+2. To verify the download in PowerShell, run `Get-FileHash .\WebSticky-v1.4.0-chrome.zip -Algorithm SHA256` and compare the hash with the checksum under [release assets](https://github.com/arpbiswas04-coder/WebSticky/releases/tag/v1.4.0).
 3. Extract the package to a permanent folder. Keep it there while Chrome uses it. No Node.js installation is needed.
 4. In desktop Chrome open `chrome://extensions`, enable **Developer mode**, then select **Load unpacked**.
 5. Select the extracted folder containing `manifest.json`. Open Chrome's extensions menu and pin WebSticky.
@@ -71,7 +71,7 @@ If Chrome cannot find the manifest, check the selected folder and ZIP name. If n
 
 1. In WebSticky, open **Settings → Export JSON** and keep the backup outside the extension folder.
 2. Extract the new ZIP separately. Copy the extracted files into the same folder Chrome already loads, replacing matching files. Keep the existing extension installed and keep `manifest.json` at the folder root.
-3. Open `chrome://extensions`, click **Reload** on WebSticky, and refresh your open websites. Check that the version reads **1.3.0** and your notes appear in the dashboard.
+3. Open `chrome://extensions`, click **Reload** on WebSticky, and refresh your open websites. Check that the version reads **1.4.0** and your notes appear in the dashboard.
 
 Loading from another folder can create a separate extension with its own local storage. To bring notes into that installation, use **Settings → Import JSON** and choose **MERGE**.
 
@@ -221,7 +221,7 @@ npm.cmd run verify
 npm.cmd run zip
 ```
 
-Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 13 unit tests, 30 integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy and JSON merge. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
+Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 13 unit tests, 30 integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy, conflicting edits, draft exports, backup restoration and storage quota failures. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
 
 ## Performance
 
