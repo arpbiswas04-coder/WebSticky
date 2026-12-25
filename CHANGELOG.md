@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.0 • Unreleased
+## 1.6.0 • Chrome beta
 
 - Render dashboard results in groups of 60, load preferences on demand and reuse unchanged floating editors during layout updates.
 - Batch storage refreshes and filter irrelevant DOM changes for element annotations.
