@@ -30,6 +30,7 @@ import {
   colorOrder,
   colorNames,
   search,
+  groupSites,
   matches,
   type Note,
 } from "./model";
@@ -50,7 +51,7 @@ const logo = (
   </div>
 );
 const nav = panel
-  ? ["Page", "Website", "Global", "Pinned", "Detached"]
+  ? ["Page", "Website", "Global", "All", "Pinned", "Detached"]
   : [
       "Overview",
       "All notes",
@@ -174,13 +175,23 @@ function App() {
     for (let i = 0; i < 16; i++) {
       await new Promise((r) => setTimeout(r, 250));
       try {
-        await chrome.tabs.sendMessage(t!.id!, { action, id: n.id });
+        const state = await chrome.tabs.sendMessage(t!.id!, {
+          action,
+          id: n.id,
+        });
+        if (action === "jump" && (!state || state === "wait")) continue;
+        if (state === "hidden")
+          warn(
+            "Notes are hidden on this page. Check visibility and privacy settings.",
+          );
+        if (state === "missing")
+          warn("Target unavailable. Edit the note to reattach it.");
         return;
       } catch {
         /* wait for injection */
       }
     }
-    warn("Enable access on that website first.");
+    warn("Could not reach the note. Check site access and reload the page.");
   }
   const swatches = (
     <div className="swatches">
@@ -410,7 +421,7 @@ function App() {
         case "Pinned":
           return n.pin;
         case "Reminders":
-          return n.alarm;
+          return n.alarm && !n.alarm.done;
         case "Detached":
           return ["Detached", "Ambiguous"].includes(n.status);
         case "Page":
@@ -430,7 +441,7 @@ function App() {
         (!filter.color || String(n.color) === filter.color) &&
         (!filter.tags || n.tags.includes(filter.tags)) &&
         (!filter.collection || n.collection === filter.collection) &&
-        (!filter.date || n.updated >= Date.parse(filter.date)),
+        (!filter.date || n.updated >= Date.parse(filter.date + "T00:00:00")),
     )
     .sort((a, b) =>
       sort === "title"
@@ -443,13 +454,14 @@ function App() {
               ? b.created - a.created
               : b.updated - a.updated,
     );
+  const grouped = view === "Websites" && !filter.origin;
+  const chosen = grouped ? [] : rows.filter((n) => selected.includes(n.id));
   function bulk(trash: boolean) {
     if (
       confirm("Move selected notes to " + (trash ? "trash" : "archive") + "?")
     ) {
-      for (const n of notes)
-        if (selected.includes(n.id))
-          void save(n, trash ? { trash: Date.now() } : { archive: Date.now() });
+      for (const n of chosen)
+        void save(n, trash ? { trash: Date.now() } : { archive: Date.now() });
       choose([]);
     }
   }
@@ -460,7 +472,11 @@ function App() {
       <input
         placeholder={panel ? "Search notes" : "Search your notebook"}
         value={query}
-        onChange={(e) => find(e.target.value)}
+        aria-label="Search notes"
+        onChange={(e) => {
+          choose([]);
+          find(e.target.value);
+        }}
       />
       {query && (
         <button aria-label="Clear search" onClick={() => find("")}>
@@ -577,7 +593,7 @@ function App() {
                   active.length,
                   origins.length,
                   active.filter((n) => n.pin).length,
-                  active.filter((n) => n.alarm).length,
+                  active.filter((n) => n.alarm && !n.alarm.done).length,
                 ].map((n, i) => (
                   <button key={i} onClick={() => navigate(nav[i + 1]!)}>
                     <strong>{n}</strong>
@@ -586,22 +602,27 @@ function App() {
                 ))}
               </div>
             )}
-            {view === "Websites" &&
-              origins.map((x) => (
-                <button
-                  key={x}
-                  aria-pressed={filter.origin === x}
-                  onClick={() =>
-                    set({ ...filter, origin: filter.origin === x ? "" : x })
-                  }
-                >
-                  {x}
-                </button>
-              ))}
+            {view === "Websites" && filter.origin && (
+              <button
+                className="backSite"
+                onClick={() => {
+                  choose([]);
+                  set({ ...filter, origin: "" });
+                }}
+              >
+                ← Websites · {filter.origin}
+              </button>
+            )}
             {expanded && (
               <div className="row filters">
                 {Object.entries({
-                  origin: origins,
+                  origin: [
+                    ...new Set(
+                      notes
+                        .filter((n) => n.scope !== "global")
+                        .map((n) => n.origin),
+                    ),
+                  ].sort(),
                   color: palette.map((_, i) => String(i)),
                   tags: [...new Set(notes.flatMap((n) => n.tags))],
                   collection: [
@@ -612,7 +633,10 @@ function App() {
                     key={k}
                     aria-label={k}
                     value={filter[k] || ""}
-                    onChange={(e) => set({ ...filter, [k]: e.target.value })}
+                    onChange={(e) => {
+                      choose([]);
+                      set({ ...filter, [k]: e.target.value });
+                    }}
                   >
                     <option value="">{k === "origin" ? "Website" : k}</option>
                     {values.map((v) => (
@@ -626,7 +650,10 @@ function App() {
                   type="date"
                   aria-label="Edited since"
                   value={filter.date || ""}
-                  onChange={(e) => set({ ...filter, date: e.target.value })}
+                  onChange={(e) => {
+                    choose([]);
+                    set({ ...filter, date: e.target.value });
+                  }}
                 />
               </div>
             )}
@@ -642,6 +669,7 @@ function App() {
               {!!(query || applied) && (
                 <button
                   onClick={() => {
+                    choose([]);
                     set({});
                     find("");
                   }}
@@ -669,17 +697,13 @@ function App() {
                 ))}
               </select>
             </div>
-            {selected.length > 0 && (
+            {chosen.length > 0 && (
               <div className="bulk">
-                {selected.length} selected{" "}
+                {chosen.length} selected{" "}
                 <button onClick={() => choose([])}>Clear selection</button>
                 <button onClick={() => bulk(false)}>Archive</button>
                 <button onClick={() => bulk(true)}>Delete</button>
-                <button
-                  onClick={() =>
-                    download(notes.filter((n) => selected.includes(n.id)))
-                  }
-                >
+                <button onClick={() => download(chosen)}>
                   Export selected
                 </button>
               </div>
@@ -688,133 +712,212 @@ function App() {
             {!rows.length && (
               <div className="empty">
                 <StickyNote />
-                <h2>No notes here</h2>
-                <p>Try another filter or start a new note.</p>
+                <h2>
+                  {query || applied
+                    ? "No matching notes"
+                    : view === "Trash"
+                      ? "Trash is empty"
+                      : view === "Detached"
+                        ? "No loose ends"
+                        : "No notes here"}
+                </h2>
+                <p>
+                  {query || applied
+                    ? "Clear filters or try fewer words."
+                    : (
+                        {
+                          Websites:
+                            "Attach a note on a website to see it here.",
+                          Pinned: "Pin a note to keep it here.",
+                          Detached: "Notes that need reattachment appear here.",
+                          Archive: "Archived notes appear here.",
+                          Trash: "Deleted notes appear here for recovery.",
+                          Reminders: "Set a reminder from a note’s menu.",
+                          Website:
+                            "Create a website note to see it across this site.",
+                        } as Record<string, string>
+                      )[view] || "Create your first note to get started."}
+                </p>
               </div>
             )}
-            <div className={list ? "list" : "cards"}>
-              {rows.map((n) => (
-                <section
-                  key={n.id}
-                  className="card"
-                  data-face={n.face}
-                  style={{ "--paper": palette[n.color] } as React.CSSProperties}
-                >
-                  <div className="row">
-                    <input
-                      type="checkbox"
-                      aria-label="Select note"
-                      checked={selected.includes(n.id)}
-                      onChange={(e) =>
-                        choose(
-                          e.target.checked
-                            ? [...selected, n.id]
-                            : selected.filter((x) => x !== n.id),
-                        )
-                      }
-                    />
-                    {n.pin && <Pin />}
-                    <small>
-                      {n.scope === "global"
-                        ? "Global"
-                        : n.origin.replace(/^https?:\/\//, "")}
-                    </small>
-                  </div>
+            {grouped ? (
+              <div className={list ? "list" : "cards"}>
+                {groupSites(rows).map(([origin, items]) => (
                   <button
-                    className="preview"
+                    className="siteGroup"
+                    key={origin}
                     onClick={() => {
-                      edit(n.id);
+                      choose([]);
+                      set({ ...filter, origin });
                     }}
                   >
-                    <b>
-                      {n.title ||
-                        (n.quote
-                          ? "Highlight"
-                          : n.anchor
-                            ? "Attached note"
-                            : "Untitled")}
-                    </b>
+                    <b>{origin.replace(/^https?:\/\//, "")}</b>
+                    <small>
+                      {origin.split(":")[0]?.toUpperCase()} · {items.length}{" "}
+                      {items.length === 1 ? "note" : "notes"} ·{" "}
+                      {
+                        new Set(
+                          items
+                            .filter((n) => n.scope === "page")
+                            .map((n) => n.url),
+                        ).size
+                      }{" "}
+                      pages
+                    </small>
                     <span>
-                      {n.plain ||
-                        n.quote?.exact ||
-                        n.anchor?.text ||
-                        "Empty note"}
+                      {items.slice(0, 6).map((n) => (
+                        <i
+                          key={n.id}
+                          style={{ background: palette[n.color] }}
+                        />
+                      ))}
+                      <ArrowUpRight />
                     </span>
                   </button>
-                  <small>
-                    {n.collection && <b>{n.collection} · </b>}
-                    {n.tags.map((t) => "#" + t + " ")}
-                    {n.anchor && n.status !== "Attached" && n.status}{" "}
-                    {n.alarm &&
-                      (n.alarm.done
-                        ? "Done"
-                        : n.alarm.kind === "visit"
-                          ? "Next visit"
-                          : new Date(n.alarm.at).toLocaleString())}
-                  </small>
-                  <footer>
-                    <time>
-                      {new Date(n.updated).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </time>
-                    <button
-                      className="round"
-                      aria-label="Edit note"
-                      onClick={() => edit(n.id)}
-                    >
-                      <Pencil />
-                    </button>
-                    <button
-                      className="round"
-                      aria-label="Note actions"
-                      popoverTarget={"actions-" + n.id}
-                    >
-                      <Ellipsis />
-                    </button>
-                    <div
-                      popover="auto"
-                      id={"actions-" + n.id}
-                      className="noteActions"
-                      onClick={(e) => e.currentTarget.hidePopover()}
-                    >
-                      {n.archive || n.trash ? (
-                        <button
-                          onClick={() => save(n, { archive: 0, trash: 0 })}
-                        >
-                          Restore
-                        </button>
-                      ) : (
-                        <>
-                          {n.scope !== "global" && (
-                            <button onClick={() => jump(n)}>
-                              <ArrowUpRight />
-                              Jump
-                            </button>
-                          )}
-                          <button
-                            onClick={() => save(n, { archive: Date.now() })}
-                          >
-                            <Archive />
-                            Archive
-                          </button>
-                          <button
-                            onClick={() => {
-                              if (confirm("Move to trash?"))
-                                void save(n, { trash: Date.now() });
-                            }}
-                          >
-                            <Trash2 />
-                            Delete
-                          </button>
-                        </>
-                      )}
+                ))}
+              </div>
+            ) : (
+              <div className={list ? "list" : "cards"}>
+                {rows.map((n) => (
+                  <section
+                    key={n.id}
+                    className="card"
+                    data-face={n.face}
+                    style={
+                      { "--paper": palette[n.color] } as React.CSSProperties
+                    }
+                  >
+                    <div className="row">
+                      <input
+                        type="checkbox"
+                        aria-label="Select note"
+                        checked={selected.includes(n.id)}
+                        onChange={(e) =>
+                          choose(
+                            e.target.checked
+                              ? [...selected, n.id]
+                              : selected.filter((x) => x !== n.id),
+                          )
+                        }
+                      />
+                      {n.pin && <Pin aria-label="Pinned" />}
+                      <small>
+                        {n.scope === "global"
+                          ? "Global"
+                          : n.origin.replace(/^https?:\/\//, "")}
+                      </small>
                     </div>
-                  </footer>
-                </section>
-              ))}
-            </div>
+                    <button
+                      className="preview"
+                      onClick={() => {
+                        if (
+                          panel &&
+                          n.scope !== "global" &&
+                          !["Detached", "Ambiguous"].includes(n.status)
+                        )
+                          void jump(n);
+                        else edit(n.id);
+                      }}
+                    >
+                      <b>
+                        {n.title ||
+                          (n.quote
+                            ? "Highlight"
+                            : n.anchor
+                              ? "Attached note"
+                              : "Untitled")}
+                      </b>
+                      <span>
+                        {n.plain ||
+                          n.quote?.exact ||
+                          n.anchor?.text ||
+                          "Empty note"}
+                      </span>
+                    </button>
+                    <small>
+                      {n.collection && <b>{n.collection} · </b>}
+                      {n.tags.map((t) => "#" + t + " ")}
+                      {n.anchor && n.status !== "Attached" && n.status}{" "}
+                      {n.alarm &&
+                        (n.alarm.done
+                          ? "Done"
+                          : n.alarm.kind === "visit"
+                            ? "Next visit"
+                            : new Date(n.alarm.at).toLocaleString())}
+                    </small>
+                    <footer>
+                      <time>
+                        {new Date(n.updated).toLocaleDateString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </time>
+                      <button
+                        className="round"
+                        aria-label="Edit note"
+                        onClick={() => edit(n.id)}
+                      >
+                        <Pencil />
+                      </button>
+                      <button
+                        className="round"
+                        aria-label="Note actions"
+                        popoverTarget={"actions-" + n.id}
+                      >
+                        <Ellipsis />
+                      </button>
+                      <div
+                        popover="auto"
+                        id={"actions-" + n.id}
+                        className="noteActions"
+                        onClick={(e) => e.currentTarget.hidePopover()}
+                      >
+                        {n.archive || n.trash ? (
+                          <button
+                            onClick={() => save(n, { archive: 0, trash: 0 })}
+                          >
+                            Restore
+                          </button>
+                        ) : (
+                          <>
+                            {n.scope !== "global" && (
+                              <>
+                                <button
+                                  onClick={() =>
+                                    chrome.tabs.create({ url: n.url })
+                                  }
+                                >
+                                  Open original page
+                                </button>
+                                <button onClick={() => jump(n)}>
+                                  <ArrowUpRight />
+                                  Jump
+                                </button>
+                              </>
+                            )}
+                            <button
+                              onClick={() => save(n, { archive: Date.now() })}
+                            >
+                              <Archive />
+                              Archive
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (confirm("Move to trash?"))
+                                  void save(n, { trash: Date.now() });
+                              }}
+                            >
+                              <Trash2 />
+                              Delete
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </footer>
+                  </section>
+                ))}
+              </div>
+            )}
           </>
         )}
       </article>

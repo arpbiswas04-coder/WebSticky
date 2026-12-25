@@ -1,6 +1,12 @@
 # Changelog
 
-## 1.2.0 • Unreleased
+## 1.3.0 • Unreleased
+
+- Browse website groups and open the original page separately from jumping to a note.
+- Search across fields and sites from the side panel. Select a linked note to emphasize its target, or use the pencil to edit.
+- Limit bulk actions to matching notes, use local dates for filters and exclude completed reminders from active counts.
+
+## 1.2.0 • Chrome beta
 
 - Added Balanced and Strict anchor matching, row identity checks and recovery for small text edits.
 - Improved note placement in nested scrollers and on resized pages.

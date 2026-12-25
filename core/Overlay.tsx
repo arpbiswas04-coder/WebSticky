@@ -264,10 +264,15 @@ export function mount() {
       function action(
         m: { action: string; id?: string },
         sender?: chrome.runtime.MessageSender,
+        respond?: (state: string) => void,
       ) {
         if (sender && sender.id !== chrome.runtime.id) return;
         if (m.action === "refresh") {
           void refresh();
+          return;
+        }
+        if (m.action === "jump" && invisible) {
+          respond?.("hidden");
           return;
         }
         if (off) return;
@@ -283,8 +288,27 @@ export function mount() {
         if (m.action === "page") add({});
         if (m.action === "jump" && m.id) {
           const n = notes.find((n) => n.id === m.id);
-          if (n) {
+          if (
+            !n ||
+            (n.anchor && (!hits[n.id] || hits[n.id]?.status === "Waiting"))
+          ) {
+            respond?.("wait");
+            return;
+          }
+          {
             const t = hits[n.id]?.target;
+            if (n.anchor && !t) {
+              respond?.("missing");
+              return;
+            }
+            respond?.("ok");
+            t?.animate(
+              [
+                { outline: "3px solid #ffad32", outlineOffset: "4px" },
+                { outline: "3px solid transparent", outlineOffset: "8px" },
+              ],
+              { duration: 1300 },
+            );
             if (t) t.scrollIntoView({ block: "center" });
             else if (!n.pin) scrollTo(n.x - 80, n.y - 80);
             shadow

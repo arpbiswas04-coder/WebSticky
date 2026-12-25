@@ -59,10 +59,13 @@ export const fingerprint = z.object({
   identity: str.optional(),
   aria: str.optional(),
   resource: str.optional(),
-  geometry: z.object({
-    width:num.nonnegative(),height:num.nonnegative(),
-    position:num.min(0).max(1),
-  }).optional(),
+  geometry: z
+    .object({
+      width: num.nonnegative(),
+      height: num.nonnegative(),
+      position: num.min(0).max(1),
+    })
+    .optional(),
   x: num,
   y: num,
 });
@@ -200,21 +203,54 @@ export function matches(n: Note, url: string, s = defaults) {
       ? n.origin === new URL(url).origin
       : clean(n.url, s.fragment) === clean(url, s.fragment);
 }
-export function search(n: Note, q: string) {
-  return [
-    n.title,
-    n.plain,
-    n.page,
-    n.url,
-    n.collection,
-    ...n.tags,
-    n.quote?.exact,
-    n.anchor?.text,
-  ]
-    .join(" ")
-    .normalize("NFKC")
+function normalizeSearch(text: string) {
+  return text
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
-    .includes(q.trim().normalize("NFKC").toLowerCase());
+    .replace(/\s+/g, " ")
+    .trim();
+}
+export function search(n: Note, q: string) {
+  if (!q.trim()) return true;
+  let url = n.url;
+  try {
+    url = decodeURI(url);
+  } catch {
+    /* Keep malformed escape sequences searchable. */
+  }
+  const text = normalizeSearch(
+    [
+      n.title,
+      n.plain,
+      n.page,
+      n.url,
+      url,
+      n.collection,
+      ...n.tags.map((t) => "#" + t),
+      n.quote?.exact,
+      n.anchor?.text,
+    ].join(" "),
+  );
+  return normalizeSearch(q)
+    .split(" ")
+    .every((term) => text.includes(term));
+}
+export function groupSites(notes: Note[]) {
+  const groups = new Map<string, Note[]>();
+  for (const n of notes) {
+    if (
+      n.scope === "global" ||
+      n.trash ||
+      n.archive ||
+      !/^https?:\/\//.test(n.origin)
+    )
+      continue;
+    const group = groups.get(n.origin);
+    if (group) group.push(n);
+    else groups.set(n.origin, [n]);
+  }
+  return [...groups];
 }
 export function migrate(value: unknown) {
   const old = schema

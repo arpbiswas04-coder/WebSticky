@@ -7,6 +7,7 @@ import {
   backup,
   migrate,
   search,
+  groupSites,
   due,
   clamp,
   schema,
@@ -72,4 +73,30 @@ it("rejects invalid saved appearance fields", () => {
   ]) {
     expect(() => migrate({ ...n, ...patch })).toThrow();
   }
+});
+
+it("searches normalized terms across fields and decoded paths", () => {
+  const note = {
+    ...n,
+    title: "Café",
+    tags: ["Ideas"],
+    url: "https://example.org/blue%20sky",
+  };
+  expect(search(note, "  SKY   #ideas cafe ")).toBe(true);
+  expect(search(note, "sky green")).toBe(false);
+});
+it("groups active page and site notes by exact origin", () => {
+  const other = create("https://news.example.org/", "News");
+  const groups = groupSites([
+    n,
+    other,
+    { ...n, scope: "site" },
+    { ...n, scope: "global" },
+    { ...n, trash: 1 },
+    { ...n, archive: 1 },
+  ]);
+  expect(groups.map(([key, items]) => [key, items.length])).toEqual([
+    [n.origin, 2],
+    [other.origin, 1],
+  ]);
 });

@@ -398,6 +398,24 @@ try {
       await a.reload();
       await wait();
       await shot(a, name + "-site");
+      if (name === "sidepanel") {
+        await a.locator("nav").getByText("All", { exact: true }).click();
+        await a.getByPlaceholder("Search notes").fill("Revised");
+        await a.locator(".preview").first().waitFor();
+        await a.locator(".preview").first().click();
+        await p.waitForFunction(
+          (id) =>
+            document
+              .querySelector("web-sticky")
+              ?.shadowRoot.getElementById(id)
+              ?.getAnimations().length > 0,
+          saved.id,
+        );
+        await a.getByLabel("Edit note", { exact: true }).first().click();
+        await a.getByLabel("Title", { exact: true }).waitFor();
+        await a.getByLabel("Close", { exact: true }).click();
+        await a.close();
+      }
       if (name === "popup") {
         await a.getByText("Floating note").click();
         await p.mouse.click(950, 400);
@@ -449,12 +467,30 @@ try {
     );
     console.log("Import to overlay", count, Date.now() - start, "ms");
   }
+  await d.locator("nav").getByText("Websites", { exact: true }).click();
   const many = Array.from({ length: 1000 }, (_, i) => {
     const origin = "https://test" + (i % 20) + ".example";
     return { ...saved, id: crypto.randomUUID(), origin, url: origin + "/" + i };
   });
   await rpc("import", { file: { version: 1, notes: many }, replace: true });
   assert.equal((await rpc("read")).notes.length, 1000);
+  await d.locator(".siteGroup").nth(19).waitFor();
+  assert.equal(await d.locator(".siteGroup").count(), 20);
+  await d.getByPlaceholder("Search your notebook").fill("test12.example");
+  assert.equal(await d.locator(".siteGroup").count(), 1);
+  await d.locator(".siteGroup").click();
+  assert.equal(await d.locator(".card").count(), 50);
+  await d.locator(".card").first().hover();
+  await d.getByLabel("Select note").first().check();
+  await d.locator(".bulk").waitFor();
+  await d.getByPlaceholder("Search your notebook").fill("nothing-matches-this");
+  assert.equal(await d.locator(".bulk").count(), 0);
+  await d.getByLabel("Clear search").click();
+  await d.locator(".backSite").click();
+  assert.equal(await d.locator(".siteGroup").count(), 20);
+  console.log(
+    "Website grouping, scoped selection, panel navigation and search passed",
+  );
   await ctx.close();
   manifest.host_permissions = undefined;
   writeFileSync(file, JSON.stringify(manifest));

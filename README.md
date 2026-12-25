@@ -20,6 +20,8 @@ A bookmark gets you back to an article. It rarely tells you which sentence made 
 
 ## Features
 
+**In development · v1.3.0** — Open Websites to browse notes by origin. Each group shows note and page counts with a preview of note colors. Search across fields with words in any order, including accented text and #tags. In the side panel, choose All to search across sites. Select a linked note to jump to its location or use the pencil to edit it. Global and unresolved notes open for editing.
+
 | Task | Tools |
 | --- | --- |
 | Write in context | Floating notes, page notes, element picker, text highlights with or without notes |
@@ -217,7 +219,7 @@ npm.cmd run verify
 npm.cmd run zip
 ```
 
-Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 11 unit tests, 23 DOM integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy and JSON merge. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
+Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 13 unit tests, 23 DOM integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy and JSON merge. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
 
 ## Performance
 
