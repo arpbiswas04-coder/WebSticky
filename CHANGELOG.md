@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0 • Unreleased
+## 1.3.0 • Chrome beta
 
 - Browse website groups and open the original page separately from jumping to a note.
 - Search across fields and sites from the side panel. Select a linked note to emphasize its target, or use the pencil to edit.
