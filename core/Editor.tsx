@@ -1,3 +1,4 @@
+import { download } from "./download";
 import React, { useState, useEffect, useRef } from "react";
 import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -137,26 +138,96 @@ export function Editor({
     [address, setAddress] = useState(""),
     [title, setTitle] = useState(n.title);
   const pending = useRef<Partial<Note>>({}),
-    timer = useRef<number>(0);
-  function flush() {
+    timer = useRef(0),
+    baseline = useRef(n),
+    busy = useRef<Promise<boolean> | null>(null),
+    failure = useRef(""),
+    latest = useRef(n);
+  latest.current = n;
+  async function flush(): Promise<boolean> {
     clearTimeout(timer.current);
-    const patch = pending.current;
-    if (!Object.keys(patch).length) return;
-    pending.current = {};
-    save(n, patch).then(
-      () => status("Saved"),
-      () => {
-        pending.current = { ...patch, ...pending.current };
-        status("Save failed • Retry");
-      },
-    );
+    if (busy.current) return busy.current;
+    if (failure.current) return false;
+    if (!Object.keys(pending.current).length) return true;
+    const run = async () => {
+      while (Object.keys(pending.current).length) {
+        const patch = pending.current;
+        pending.current = {};
+        try {
+          await save(baseline.current, patch);
+          baseline.current = { ...baseline.current, ...patch };
+        } catch (error) {
+          pending.current = { ...patch, ...pending.current };
+          failure.current = String(error);
+          status(
+            failure.current.toLowerCase().includes("conflict")
+              ? "Conflict · Copy"
+              : failure.current.includes("Storage full")
+                ? "Full · Retry"
+                : "Failed · Retry",
+          );
+          return false;
+        }
+      }
+      status("Saved");
+      return true;
+    };
+    busy.current = run().finally(() => {
+      busy.current = null;
+    });
+    return busy.current;
+  }
+  async function retry() {
+    if (!failure.current.toLowerCase().includes("conflict")) {
+      failure.current = "";
+      await flush();
+      return;
+    }
+    if (
+      !confirm(
+        "Another editor changed this note. Save your draft as a separate note and keep the other version?",
+      )
+    )
+      return;
+    const draft = { ...baseline.current, ...pending.current };
+    const now = Date.now();
+    try {
+      await save({
+        ...draft,
+        id: crypto.randomUUID(),
+        title: ("Copy · " + draft.title).slice(0, 8192),
+        created: now,
+        updated: now,
+        alarm: null,
+        archive: 0,
+        trash: 0,
+        mini: false,
+      });
+      pending.current = {};
+      failure.current = "";
+      baseline.current = latest.current;
+      setTitle(latest.current.title);
+      editor?.commands.setContent(safe(latest.current.html), {
+        emitUpdate: false,
+      });
+      status("Saved");
+      close?.();
+    } catch (error) {
+      alert(String(error));
+    }
   }
   function update(p: Partial<Note>, fast = false) {
     Object.assign(pending.current, p);
+    if (failure.current) return;
     status("Saving…");
     clearTimeout(timer.current);
-    if (fast) flush();
+    if (fast) void flush();
     else timer.current = window.setTimeout(flush, 280);
+  }
+  function finish() {
+    void flush().then((ok) => {
+      if (ok) close?.();
+    });
   }
   const editor = useEditor({
     injectCSS: false,
@@ -184,20 +255,33 @@ export function Editor({
       update({ html: editor.getHTML(), plain: editor.getText() }),
   });
   useEffect(() => {
-    if (
-      !pending.current.html &&
-      editor &&
-      !editor.isFocused &&
-      editor.getHTML() !== n.html
-    )
+    if (busy.current || Object.keys(pending.current).length) return;
+    const held = editor?.isFocused;
+    baseline.current = held
+      ? { ...n, html: baseline.current.html, plain: baseline.current.plain }
+      : n;
+    if (editor && !editor.isFocused && editor.getHTML() !== n.html)
       editor.commands.setContent(safe(n.html), { emitUpdate: false });
     if (pending.current.title === undefined) setTitle(n.title);
-  }, [n.html, n.title, editor]);
+  }, [n, editor]);
   useEffect(() => {
+    const before = (e: BeforeUnloadEvent) => {
+      if (
+        failure.current ||
+        busy.current ||
+        Object.keys(pending.current).length
+      ) {
+        void flush();
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    window.addEventListener("beforeunload", before);
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", flush);
     return () => {
       flush();
+      window.removeEventListener("beforeunload", before);
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", flush);
     };
@@ -234,7 +318,10 @@ export function Editor({
           if (panel !== "write") {
             e.preventDefault();
             resume();
-          } else close?.();
+          } else if (close) {
+            e.preventDefault();
+            finish();
+          }
         }
       }}
       onBlur={flush}
@@ -311,7 +398,7 @@ export function Editor({
         <button
           title={close ? "Close" : "Minimize"}
           aria-label={close ? "Close" : "Minimize"}
-          onClick={() => (close ? close() : update({ mini: true }, true))}
+          onClick={() => (close ? finish() : update({ mini: true }, true))}
         >
           {close ? <X /> : <Minus />}
         </button>
@@ -584,7 +671,7 @@ export function Editor({
           <button
             onClick={() => {
               update({ archive: Date.now() }, true);
-              close?.();
+              finish();
             }}
           >
             Archive
@@ -593,7 +680,7 @@ export function Editor({
             onClick={() => {
               if (confirm("Move to trash?")) {
                 update({ trash: Date.now() }, true);
-                close?.();
+                finish();
               }
             }}
           >
@@ -637,7 +724,28 @@ export function Editor({
             </button>
           </>
         )}
-        <button onClick={flush} role="status" title={state}>
+        {failure.current && (
+          <button
+            title="Export draft as JSON"
+            aria-label="Export draft"
+            onClick={() =>
+              download([
+                {
+                  ...baseline.current,
+                  ...pending.current,
+                  id: crypto.randomUUID(),
+                  archive: 0,
+                  trash: 0,
+                  alarm: null,
+                  updated: Date.now(),
+                },
+              ])
+            }
+          >
+            Export draft
+          </button>
+        )}
+        <button onClick={retry} role="status" title={failure.current || state}>
           {state === "Saved" ? (
             <>
               <Check /> Saved

@@ -13,3 +13,5 @@ Local storage and downloaded backups are not encrypted by WebSticky. Protect the
 activeTab lets the popup identify the current page. Optional HTTP and HTTPS host access allows automatic restoration on approved hosts. scripting registers the overlay. storage saves local records. sidePanel and contextMenus provide Chrome controls. alarms and notifications schedule reminders. No all-sites grant is required at installation.
 
 Settings exports JSON containing notes, including archived and trashed data, or a readable Markdown copy. Selected records can also be exported from the dashboard. JSON imports do not grant website permissions. Clearing storage does not revoke Chrome site permissions or erase exported files.
+
+Replacement imports keep one local snapshot of the previous notes, including archived and trashed items. Emptying Trash leaves that snapshot intact. Discard it in Settings to remove that copy. Unreadable records may be kept separately for manual recovery. Reset local data clears both the snapshot and isolated records. Draft exports and raw recovery files can contain private text. Keep them in a safe location.

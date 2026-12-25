@@ -1,33 +1,34 @@
+import { backup } from "./model";
 import React, { useState } from "react";
 import { call, configure, type State } from "./api";
 import { Colors } from "./Editor";
-export function download(notes: State["notes"], markdown = false) {
-  const text = markdown
-    ? notes
-        .map(
-          (n) =>
-            "## " +
-            n.title +
-            "\n\n" +
-            n.plain +
-            "\n\n" +
-            (n.quote?.exact || "") +
-            "\n\n" +
-            n.url,
-        )
-        .join("\n\n")
-    : JSON.stringify({ version: 1, notes }, null, 2);
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  a.download = "WebSticky." + (markdown ? "md" : "json");
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
+import { download, fileDownload } from "./download";
 export function Preferences({ notes, s }: State) {
+  const limit = chrome.storage.local.QUOTA_BYTES;
+  const [diagnosis, inspect] = useState<{
+    damaged: Record<string, unknown>;
+    count?: number;
+    hasSnapshot: boolean;
+  }>();
   const [result, report] = useState(""),
     [bytes, size] = useState(0);
   React.useEffect(() => {
-    void chrome.storage.local.getBytesInUse().then(size);
+    let active = true;
+    void Promise.all([
+      chrome.storage.local.getBytesInUse(),
+      call<NonNullable<typeof diagnosis>>("diagnostics"),
+    ]).then(
+      ([n, d]) => {
+        if (active) {
+          size(n);
+          inspect(d);
+        }
+      },
+      (e) => report(String(e)),
+    );
+    return () => {
+      active = false;
+    };
   }, [notes]);
   return (
     <div className="preferences fields">
@@ -140,7 +141,106 @@ export function Preferences({ notes, s }: State) {
         </button>
       </section>
       <section className="box">
-        <h2>Local data · {Math.ceil(bytes / 1024)} KB</h2>
+        <h2>
+          Local data · {Math.ceil(bytes / 1024)} KB of{" "}
+          {Math.round(limit / 1024)} KB
+        </h2>
+        <progress
+          aria-label="Storage used"
+          max={limit}
+          value={bytes}
+          style={{ width: "100%", accentColor: "var(--ink)" }}
+        />
+        {bytes >= limit * 0.8 && (
+          <p role="alert">
+            Storage is nearly full. Export a backup before freeing space.
+          </p>
+        )}
+        {diagnosis && Object.keys(diagnosis.damaged).length > 0 && (
+          <>
+            <p role="alert">
+              Unreadable records are kept locally and excluded from regular
+              exports. Download the raw records for repair. Replacing from a
+              valid backup preserves damaged originals separately.
+            </p>
+            <button
+              onClick={() =>
+                fileDownload(
+                  JSON.stringify(diagnosis.damaged, null, 2),
+                  "WebSticky-recovery.json",
+                )
+              }
+            >
+              Export unreadable records
+            </button>
+          </>
+        )}
+        {diagnosis?.hasSnapshot && (
+          <>
+            <p>
+              Before the last replacement · {diagnosis.count ?? "Unreadable"}{" "}
+              notes. A new replacement updates this snapshot.
+            </p>
+            {diagnosis.count !== undefined && (
+              <button
+                onClick={async () => {
+                  if (
+                    confirm(
+                      "Restore the previous notes? Your current notes will become the recovery snapshot.",
+                    )
+                  )
+                    try {
+                      await call("undoImport");
+                      report("Previous notes restored.");
+                    } catch (e) {
+                      report(String(e));
+                    }
+                }}
+              >
+                Restore previous notes
+              </button>
+            )}
+            <button
+              onClick={async () => {
+                if (
+                  confirm(
+                    "Permanently discard the recovery snapshot? Current notes will stay in place.",
+                  )
+                )
+                  try {
+                    await call("discardSnapshot");
+                    report("Snapshot discarded.");
+                  } catch (e) {
+                    report(String(e));
+                  }
+              }}
+            >
+              Discard snapshot
+            </button>
+          </>
+        )}
+        {notes.some((n) => n.trash) && (
+          <button
+            onClick={async () => {
+              if (
+                confirm(
+                  "Permanently delete all notes currently in Trash? Export a backup first.",
+                )
+              )
+                try {
+                  await call(
+                    "emptyTrash",
+                    notes.filter((n) => n.trash).map((n) => n.id),
+                  );
+                  report("Trash cleared.");
+                } catch (e) {
+                  report(String(e));
+                }
+            }}
+          >
+            Empty trash
+          </button>
+        )}
         <button onClick={() => download(notes)}>Export JSON</button>
         <button onClick={() => download(notes, true)}>Export Markdown</button>
         <label>
@@ -153,15 +253,19 @@ export function Preferences({ notes, s }: State) {
               if (!f) return;
               e.target.value = "";
               try {
+                if (f.size > limit * 4)
+                  throw Error("Backup too large. Import a smaller selection.");
                 const file = JSON.parse(await f.text());
+                const incoming = backup(file);
                 const choice = prompt(
-                  "Type MERGE to skip existing IDs or REPLACE to overwrite all notes",
+                  incoming.length +
+                    " notes in backup. Type MERGE to skip existing IDs or REPLACE to replace all notes and update the recovery snapshot.",
                 );
                 if (choice !== "MERGE" && choice !== "REPLACE") return;
-                await call("import", { file, replace: choice === "REPLACE" });
-                const duplicates = file.notes.filter((n: { id: string }) =>
-                  notes.some((o) => o.id === n.id),
-                ).length;
+                const { duplicates } = await call<{ duplicates: number }>(
+                  "import",
+                  { file, replace: choice === "REPLACE" },
+                );
                 report(
                   file.notes.length +
                     " processed • " +

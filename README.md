@@ -20,6 +20,8 @@ A bookmark gets you back to an article. It rarely tells you which sentence made 
 
 ## Features
 
+**In development · v1.4.0** — When another editor changes the same field, choose **Conflict · Copy** to save your draft separately. **Export draft** downloads a JSON copy with a new ID for merging later. If storage fills up, keep the editor open, free space in Settings and retry.
+
 **New in v1.3.0** — Open Websites to browse notes by origin. Each group shows note and page counts with a preview of note colors. Search across fields with words in any order, including accented text and #tags. In the side panel, choose All to search across sites. Select a linked note to jump to its location or use the pencil to edit it. Global and unresolved notes open for editing.
 
 | Task | Tools |
@@ -95,7 +97,7 @@ Load **.output/chrome-mv3** using the same Chrome instructions. For live develop
 4. **Choose scope.** In the side panel select Page, Website or Global before creating a note. Website notes share an origin. Dashboard creation defaults to Global. Showing global notes on enabled websites is optional.
 5. **Find notes.** Open Dashboard from the popup. Search titles, body text, captured passages, URLs, tags or collections. Use the site, color, tag, collection and date filters. Use Jump to return to a target. Archive and Trash support restoration.
 6. **Set reminders.** Open More, select a reminder type and choose a time if required. Use Complete, Snooze or No reminder to manage it. Chrome and OS notification settings affect delivery.
-7. **Back up.** In Settings choose Export JSON. Export Markdown creates a readable copy. For JSON import, MERGE skips known IDs and REPLACE removes notes missing from the file. Back up before replacing. Settings and permissions are separate.
+7. **Back up.** In Settings choose Export JSON. Export Markdown creates a readable copy. For JSON import, MERGE skips known IDs and REPLACE removes notes missing from the file. Export a separate backup first. In v1.4.0, **Restore previous notes** swaps your current notes with the snapshot from the last replacement. This includes archived and trashed notes. Settings and permissions are separate.
 8. **Hide notes.** Use Hide page notes, Presentation for the current tab, or Settings → Private before opening a sensitive site. Change shortcuts at `chrome://extensions/shortcuts`. Default requests are Alt+Shift+N for placement, Y for visibility, U for picking and L for the dashboard, each with Alt+Shift.
 
 ## Technology stack
@@ -219,7 +221,7 @@ npm.cmd run verify
 npm.cmd run zip
 ```
 
-Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 13 unit tests, 23 DOM integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy and JSON merge. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
+Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 13 unit tests, 30 integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy and JSON merge. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
 
 ## Performance
 
@@ -227,7 +229,7 @@ The editor debounces writes, the overlay batches layout work per frame and mutat
 
 ## Known limitations
 
-Chrome internal pages, the Web Store, PDFs, nested frames and closed shadow trees are unsupported targets. Ambiguity, changing content and hidden DOM text can affect recovery. Local storage has a quota. Simultaneous changes to one field use the latest write. JSON replacement is not atomic. Alerts can arrive late after sleep or browser closure.
+Chrome internal pages, the Web Store, PDFs, nested frames and closed shadow trees are unsupported targets. Ambiguity, changing content and hidden DOM text can affect recovery. Local storage has a quota. A replacement needs space for both the incoming notes and a recovery snapshot. Closing a tab or browser before a save finishes can lose pending edits. Alerts can arrive late after sleep or browser closure.
 
 ## Roadmap
 

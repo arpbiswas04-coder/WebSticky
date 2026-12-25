@@ -35,7 +35,8 @@ import {
   type Note,
 } from "./model";
 import { Editor } from "./Editor";
-import { Preferences, download } from "./Preferences";
+import { download } from "./download";
+import { Preferences } from "./Preferences";
 import "@fontsource/poppins/latin-400.css";
 import "@fontsource/poppins/latin-500.css";
 import "@fontsource/poppins/latin-600.css";
@@ -64,7 +65,10 @@ const nav = panel
       "Settings",
     ];
 function App() {
-  const [{ s, notes }, data] = useState<State>({ s: defaults, notes: [] }),
+  const [{ s, notes, damagedCount }, data] = useState<State>({
+      s: defaults,
+      notes: [],
+    }),
     [tab, target] = useState<chrome.tabs.Tab>(),
     [enabled, access] = useState(false),
     [view, go] = useState(
@@ -556,6 +560,11 @@ function App() {
       </aside>
       <article>
         {banner}
+        {!!damagedCount && view !== "Settings" && !panel && (
+          <button onClick={() => navigate("Settings")}>
+            {damagedCount} unreadable records · Open recovery settings
+          </button>
+        )}
         {!panel && view !== "Settings" && searchBar}
         <div className="row spread">
           <div>
@@ -926,7 +935,12 @@ function App() {
           ref={(el) => {
             if (el && !el.open) el.showModal();
           }}
-          onCancel={() => edit("")}
+          onCancel={(e) => {
+            e.preventDefault();
+            e.currentTarget
+              .querySelector<HTMLButtonElement>('button[aria-label="Close"]')
+              ?.click();
+          }}
         >
           <Editor
             key={current.id}

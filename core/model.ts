@@ -81,6 +81,17 @@ export const reminder = z.object({
   at: date,
   done: z.boolean(),
 });
+// Names are the identifiers in version 1 backups. Empty collection means unfiled.
+export const tag = z.string().max(8192);
+export const collection = z.string().max(8192);
+export const websiteExclusion = str.refine((value) => {
+  try {
+    const url = new URL(value);
+    return /^https?:$/.test(url.protocol) && url.origin === value;
+  } catch {
+    return false;
+  }
+});
 export const settings = z.object({
   theme: z.enum(["system", "light", "dark"]),
   color: z
@@ -96,7 +107,7 @@ export const settings = z.object({
   toolbar: z.boolean(),
   notify: z.boolean(),
   fragment: z.boolean(),
-  excluded: z.array(str),
+  excluded: z.array(websiteExclusion),
   hidden: z.array(str),
   global: z.boolean(),
   anchorThreshold: z.number().min(0.6).max(0.95).optional(),
@@ -149,8 +160,8 @@ export const schema = z.object({
   highlight: z.boolean(),
   unmarked: z.boolean().optional(),
   status: z.enum(["Attached", "Recovered", "Ambiguous", "Detached", "Waiting"]),
-  tags: z.array(str),
-  collection: str,
+  tags: z.array(tag),
+  collection,
   alarm: reminder.nullable(),
   created: date,
   updated: date,

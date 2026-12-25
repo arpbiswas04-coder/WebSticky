@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 • Unreleased
+
+- Detect conflicting edits, retry failed saves and export or copy a draft.
+- Restore the previous note set after a replacement import, inspect storage usage and export unreadable records.
+- Keep malformed preferences isolated and default to private mode until repaired.
+
 ## 1.3.0 • Chrome beta
 
 - Browse website groups and open the original page separately from jumping to a note.

@@ -1,3 +1,4 @@
+import { checkStorage } from "./storage.mjs";
 import { checkAnchors } from "./anchoring.mjs";
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= resolve(".venv/playwright");
 const { chromium } = await import("playwright");
@@ -449,6 +450,7 @@ try {
   const check = (await rpc("read")).notes.find((n) => n.id === saved.id);
   assert.equal(check.title, "Concurrent");
   assert.deepEqual(check.tags, ["test"]);
+  await checkStorage(d, rpc, saved);
   for (const count of [1, 10, 50]) {
     const batch = Array.from({ length: count }, (_, i) => ({
       ...saved,

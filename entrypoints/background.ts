@@ -1,14 +1,5 @@
-﻿import {
-  schema,
-  settings,
-  defaults,
-  migrate,
-  backup,
-  due,
-  clean,
-  matches,
-  type Note,
-} from "../core/model";
+import { repository, decodeSettings } from "../core/repository";
+import { schema, due, clean, matches, type Note } from "../core/model";
 import { pattern, dashboard, savedHosts } from "../core/api";
 import { z } from "zod";
 export default defineBackground(() => {
@@ -23,19 +14,8 @@ export default defineBackground(() => {
     );
     return job;
   }
-  async function read() {
-    const data = await db.get(null),
-      notes: Note[] = [];
-    for (const k in data)
-      if (k.startsWith("n:"))
-        try {
-          const n = migrate(data[k]);
-          if (k === "n:" + n.id) notes.push(n);
-        } catch {
-          console.warn("Skipped unreadable record", k);
-        }
-    return { notes, s: settings.safeParse(data.settings).data || defaults };
-  }
+  const repo = repository(db),
+    read = repo.read;
   async function register(origin: string) {
     if (!(await chrome.permissions.contains({ origins: [origin] }))) return;
     const scripts = await chrome.scripting.getRegisteredContentScripts();
@@ -67,8 +47,7 @@ export default defineBackground(() => {
       .parse(raw);
     const url = sender.url || "",
       trusted = url.startsWith(chrome.runtime.getURL(""));
-    const s =
-      settings.safeParse((await db.get("settings")).settings).data || defaults;
+    const s = decodeSettings((await db.get("settings")).settings);
     const allowed = (n: Note) =>
       trusted ||
       (!s.private &&
@@ -89,73 +68,24 @@ export default defineBackground(() => {
             },
           };
     }
-    if (op === "save") {
-      const d = z
-        .object({
-          note: schema.optional(),
-          id: z.string().uuid().optional(),
-          patch: schema.partial().optional(),
-        })
-        .parse(data);
-      const key = "n:" + (d.note?.id || d.id),
-        rawNote = (await db.get(key))[key],
-        old = rawNote === undefined ? undefined : migrate(rawNote);
-      if (
-        (old && d.note) ||
-        (!old && !d.note) ||
-        (old && (old.id !== d.id || !allowed(old)))
-      )
-        throw Error("Conflict or inaccessible note");
-      const n =
-        d.note ||
-        schema.parse({
-          ...old,
-          ...d.patch,
-          id: d.id,
-          updated:
-            Object.keys(d.patch || {}).join() === "status"
-              ? old!.updated
-              : Date.now(),
-        });
-      if (
-        !allowed({ ...n, trash: 0, archive: 0 }) ||
-        n.origin !== new URL(n.url).origin
-      )
-        throw Error("Invalid scope");
-      await db.set({ [key]: n });
-      return {};
-    }
+    if (op === "save") return repo.save(data, allowed);
     if (!trusted) throw Error("Restricted");
-    if (op === "settings")
-      await db.set({
-        settings: settings.parse({ ...s, ...settings.partial().parse(data) }),
-      });
+    if (op === "settings") await repo.configure(data);
     else if (op === "reset") {
       await chrome.scripting.unregisterContentScripts();
       await db.clear();
-    } else if (op === "import") {
-      const d = z
-          .object({ replace: z.boolean(), file: z.unknown() })
-          .parse(data),
-        notes = backup(d.file),
-        old = (await read()).notes;
-      const existing = new Set(old.map((n) => n.id));
-      const updates = Object.fromEntries(
-        notes
-          .filter((n) => d.replace || !existing.has(n.id))
-          .map((n) => ["n:" + n.id, n]),
-      );
-      await db.set(updates);
-      if (d.replace)
-        await db.remove(
-          old.map((n) => "n:" + n.id).filter((k) => !(k in updates)),
-        );
-    } else if (op === "enable") {
+    } else if (op === "import") return repo.restore(data);
+    else if (op === "emptyTrash") {
+      await repo.emptyTrash(data);
+    } else if (op === "diagnostics") return repo.diagnostics();
+    else if (op === "undoImport") return repo.restore(undefined, true);
+    else if (op === "discardSnapshot") await db.remove("recovery");
+    else if (op === "enable") {
       const origin = pattern(z.string().url().parse(data));
       if (!(await chrome.permissions.contains({ origins: [origin] })))
         throw Error("Access denied");
       const { hosts } = await db.get("hosts");
-      await db.set({
+      await repo.write({
         hosts: [...new Set([...savedHosts(hosts), origin])],
       });
       await register(origin);
@@ -196,7 +126,7 @@ export default defineBackground(() => {
             title: "WebSticky reminder",
             message: "Open your notebook to review this reminder.",
           });
-          await db.set({
+          await repo.write({
             ["n:" + n.id]: { ...n, alarm: { ...n.alarm, done: true } },
           });
         } else if (

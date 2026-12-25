@@ -416,7 +416,7 @@ export function mount() {
             status: "Attached" as const,
           };
           const n = notes.find((n) => n.id === mode);
-          if (n) void save(n, p);
+          if (n) void save(n, p).catch((e) => info(String(e)));
           else add(p);
         }
         pick("");
@@ -627,7 +627,7 @@ export function mount() {
               "pointerup",
               (ev) => {
                 window.removeEventListener("pointermove", change);
-                void save(n, change(ev));
+                void save(n, change(ev)).catch((e) => info(String(e)));
               },
               { once: true },
             );
@@ -653,7 +653,7 @@ export function mount() {
                   style={{ background: palette[n.color] }}
                   onClick={() => {
                     expand((old) => [...old, n.id]);
-                    void save(n, { mini: false });
+                    void save(n, { mini: false }).catch((e) => info(String(e)));
                   }}
                 >
                   <StickyNote />
