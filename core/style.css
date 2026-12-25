@@ -516,8 +516,7 @@ article h1 + p {
   flex: none;
   width: 14px;
 }
-.siteGroup,
-.backSite {
+.siteGroup {
   background: var(--surface);
   border-radius: 16px;
   overflow-wrap: anywhere;
@@ -705,31 +704,6 @@ article h1 + p {
   letter-spacing: -2px;
   max-width: 680px;
 }
-.steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 16px;
-  margin: 30px 0;
-}
-.steps div {
-  display: grid;
-  gap: 12px;
-  padding: 22px;
-  border-radius: 20px;
-  background: #ffca73;
-  color: #141414;
-  font-size: 14px;
-}
-.steps div:nth-child(2) {
-  background: #e1ef91;
-}
-.steps div:nth-child(3) {
-  background: #b692f6;
-}
-.steps b {
-  font-size: 18px;
-  font-weight: 500;
-}
 .welcome p {
   font-size: 15px;
   margin-bottom: 24px;
@@ -815,4 +789,306 @@ dialog::backdrop {
   padding: 10px 18px;
   border: 1px solid var(--line);
   background: var(--surface);
+}
+
+.siteTrail {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--surface);
+  border-radius: 24px;
+  padding: 5px;
+  font-weight: 500;
+}
+.siteTrail span {
+  padding: 0 9px;
+  overflow-wrap: anywhere;
+}
+.siteTrail button,
+.siteJump {
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--bg);
+}
+.siteTrail button:last-child,
+.siteTrail button:hover,
+.card .siteJump:hover {
+  color: var(--bg);
+  background: var(--ink);
+}
+.card .siteJump {
+  margin-left: auto;
+  background: #ffffff55;
+  color: #141414;
+  width: 28px;
+  height: 28px;
+}
+.bulk strong {
+  margin: 0 auto 0 8px;
+  font-weight: 500;
+}
+.bulk button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 13px;
+}
+.bulk button:hover,
+.siteTrail button:hover {
+  border-color: currentColor;
+  box-shadow: 0 0 0 1px currentColor;
+}
+.bulk .bulkDelete {
+  background: #b91c30;
+  color: white;
+  border-color: transparent;
+}
+.bulk .bulkDelete:hover {
+  background: #991426;
+}
+.bulk svg,
+.siteTrail svg,
+.siteJump svg {
+  width: 16px;
+  height: 16px;
+}
+.tour {
+  width: min(1100px, 90%);
+  margin: auto;
+  padding: 30px 0 76px;
+  font-size: 15px;
+}
+.tour header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tour header button {
+  font-size: 13px;
+}
+.tourHero,
+.tourGuide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 6%;
+  padding: 64px 0;
+}
+.tour h1 {
+  font-size: clamp(48px, 6vw, 82px);
+  letter-spacing: -0.065em;
+  line-height: 1.06;
+  margin: 0 0 22px;
+}
+.tour em {
+  font-style: normal;
+  background: linear-gradient(
+    transparent 62%,
+    #41dca680 62% 91%,
+    transparent 91%
+  );
+}
+.tour p {
+  font-size: 16px;
+  line-height: 1.8;
+  max-width: 46ch;
+  margin: 0 0 24px;
+}
+.tour .primary {
+  padding: 14px 21px;
+  gap: 14px;
+}
+.tour small {
+  display: block;
+  margin-top: 12px;
+}
+.tourScene {
+  position: relative;
+  height: 430px;
+  background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ink) 19%, transparent) 1px,
+      transparent 1.4px
+    )
+    center/18px 18px;
+  isolation: isolate;
+}
+.tourArticle,
+.tourPaper {
+  position: absolute;
+  color: #191924;
+  box-shadow: 0 18px 32px -12px #0004;
+}
+.tourArticle {
+  background: #fffaf0;
+  left: 5%;
+  top: 9%;
+  width: 78%;
+  padding: 7% 7% 18%;
+  font:
+    19px/1.5 Georgia,
+    serif;
+  transform: rotate(-5deg);
+  border: 1px solid #20191020;
+  border-radius: 6px;
+}
+.tourArticle span {
+  font:
+    600 11px Poppins,
+    sans-serif;
+  letter-spacing: 0.15em;
+}
+.tourArticle h2 {
+  font:
+    bold clamp(24px, 2.4vw, 34px) Georgia,
+    serif;
+  margin: 10px 0;
+}
+.tour mark {
+  background: #efda73;
+  color: #171717;
+}
+.tourPaper {
+  right: 4%;
+  bottom: 6%;
+  width: 242px;
+  padding: 36px 19px 18px;
+  border-radius: 6px 6px 38px 6px;
+  transform: rotate(7deg);
+  font-size: 14px;
+  background-image: linear-gradient(#fff3 14%, transparent 14%);
+}
+.tourPaper > b {
+  display: block;
+  font-size: 18px;
+  margin: 5px 0 9px;
+}
+.tourPaper > svg {
+  position: absolute;
+  right: 14px;
+  top: 8px;
+}
+.tourPaper div {
+  display: flex;
+  gap: 9px;
+  margin-top: 20px;
+}
+.tourPaper button {
+  border: 1px solid #15151588;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+}
+.tourPaper button[aria-pressed="true"] {
+  border: 2px solid;
+}
+.tourHint {
+  position: absolute;
+  bottom: 6%;
+  right: 270px;
+  transform: rotate(-8deg);
+  font: italic 19px Georgia;
+  white-space: nowrap;
+}
+.tourGuide {
+  grid-template-columns: 36% 1fr;
+  align-items: start;
+  border-top: 1px solid var(--line);
+  padding: 48px 0;
+  gap: 4%;
+}
+.tourGuide h2 {
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+  margin: 10px 0;
+}
+.tourGuide h3 {
+  font-size: 18px;
+}
+.tourGuide p {
+  font-size: 14px;
+  max-width: 68ch;
+}
+.tourGuide svg:not(button svg) {
+  width: 32px;
+  height: 32px;
+}
+.tour details {
+  border-bottom: 1px solid var(--line);
+}
+.tour summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 0;
+  font-size: 17px;
+  font-weight: 500;
+}
+.tour summary span {
+  font-size: 12px;
+  color: var(--soft);
+  width: 20px;
+}
+.tour summary:after {
+  content: "+";
+  margin-left: auto;
+}
+.tour details[open] summary:after {
+  content: "−";
+}
+.tour details p {
+  margin-left: 38px;
+}
+@media (max-width: 900px) {
+  .tourHero,
+  .tourGuide {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    padding: 36px 0;
+  }
+  .tourScene {
+    width: min(100%, 500px);
+    margin: auto;
+  }
+  .tour header button {
+    font-size: 12px;
+  }
+  .tourHint {
+    right: auto;
+    left: 0;
+    bottom: -2%;
+  }
+}
+@media (max-width: 480px) {
+  .tourArticle {
+    width: 90%;
+    font-size: 17px;
+  }
+  .tourPaper {
+    width: 216px;
+    bottom: 11%;
+  }
+  .tour .brand {
+    font-size: 17px;
+  }
+  .tourHint {
+    font-size: 16px;
+  }
+  .tour header button svg {
+    display: none;
+  }
 }

@@ -1,4 +1,4 @@
-# WebSticky 1.7.0 release candidate
+# WebSticky 1.7.1 Chrome beta
 
 **Local review only.** No GitHub release, store upload, publisher attestations or public rollout are performed by these commands.
 
@@ -16,8 +16,8 @@ npm.cmd run store:assets
 
 The ZIP command runs type checking, lint, tests, production build, browser verification and npm audit before packaging. It checks the manifest, files and archive round trip, then loads the extracted ZIP in a clean Chromium profile. Use only after a zero exit status. Avoid reusing directories with stale build artifacts.
 
-- Upload candidate — `release/v1.7.0/WebSticky-v1.7.0-chrome.zip`. Keep the checksum beside it. No signing key, test data or submission artwork belongs inside.
-- Local installation — open chrome://extensions, enable Developer mode, choose Load unpacked and select `release/v1.7.0/chrome-mv3`. Back up existing notes as JSON before switching installations. A different path or store installation can use a separate profile storage area.
+- Upload candidate — `release/v1.7.1/WebSticky-v1.7.1-chrome.zip`. Keep the checksum beside it. No signing key, test data or submission artwork belongs inside.
+- Local installation — open chrome://extensions, enable Developer mode, choose Load unpacked and select `release/v1.7.1/chrome-mv3`. Back up existing notes as JSON before switching installations. A different path or store installation can use a separate profile storage area.
 - Test evidence — [TEST_REPORT.md](TEST_REPORT.md). Submission content — [listing](store/LISTING.md).
 
 ## Permission justifications

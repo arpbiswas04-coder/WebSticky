@@ -4,11 +4,11 @@
 
 **Make the internet your personal notebook.**
 
-![Version](https://img.shields.io/badge/version-1.7.0%20beta-FFCA73)
+![Version](https://img.shields.io/badge/version-1.7.1%20beta-FFCA73)
 ![Chrome](https://img.shields.io/badge/Chrome-Manifest%20V3-236449)
 ![TypeScript](https://img.shields.io/badge/TypeScript-React-315c99)
 
-**[Download WebSticky v1.7.0 for Chrome](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.7.0/WebSticky-v1.7.0-chrome.zip)** · [Release notes](https://github.com/arpbiswas04-coder/WebSticky/releases/tag/v1.7.0) · [SHA-256 checksum](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.7.0/WebSticky-v1.7.0-chrome.zip.sha256)
+**[Download WebSticky v1.7.1 for Chrome](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.7.1/WebSticky-v1.7.1-chrome.zip)** · [Release notes](https://github.com/arpbiswas04-coder/WebSticky/releases/tag/v1.7.1) · [SHA-256 checksum](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.7.1/WebSticky-v1.7.1-chrome.zip.sha256)
 
 [Install](#installation) · [Upgrade](#upgrading) · [Features](#features) · [Build](#build-from-source) · [Architecture](#system-architecture) · [Contribute](CONTRIBUTING.md)
 
@@ -20,7 +20,11 @@ A bookmark gets you back to an article. It rarely tells you which sentence made 
 
 ## Features
 
-**New in v1.7.0** — WebSticky rechecks site access before reading or saving on-page notes, skips recognized sensitive pages and filters unsafe links. This beta requires Chrome 125 or later. See the [security review](SECURITY.md), [test report](TEST_REPORT.md) and [release checklist](RELEASE.md).
+**New in v1.7.1** — Try the interactive welcome guide, then use the arrow on a note in Websites to return to a saved passage. The header arrow opens the most recently edited visible note. Selection actions now have separate buttons, with Delete in red. WebSticky saves approved site access in the background and tries to reopen the popup on the same active tab.
+
+![Welcome guide and interactive sticky note](docs/screenshots/onboarding.png)
+
+**Privacy** — WebSticky rechecks site access before reading or saving on-page notes, skips recognized sensitive pages and filters unsafe links. This beta requires Chrome 125 or later. See the [security review](SECURITY.md), [test report](TEST_REPORT.md) and [release checklist](RELEASE.md).
 
 **Library navigation** — The dashboard loads 60 results at a time. Search and filters still cover the full library. Choose **Show more** to focus the first newly loaded note. See [keyboard controls](#keyboard-access) and [performance measurements](#local-chromium-measurements).
 
@@ -63,8 +67,8 @@ Screenshots use a local test article and fictional data. The popup and panel wer
 
 ### Ready-to-use extension
 
-1. Download [WebSticky-v1.7.0-chrome.zip](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.7.0/WebSticky-v1.7.0-chrome.zip). GitHub's automatic **Source code** archives require a build.
-2. To verify the download in PowerShell, run `Get-FileHash .\WebSticky-v1.7.0-chrome.zip -Algorithm SHA256` and compare the hash with the checksum under [release assets](https://github.com/arpbiswas04-coder/WebSticky/releases/tag/v1.7.0).
+1. Download [WebSticky-v1.7.1-chrome.zip](https://github.com/arpbiswas04-coder/WebSticky/releases/download/v1.7.1/WebSticky-v1.7.1-chrome.zip). GitHub's automatic **Source code** archives require a build.
+2. To verify the download in PowerShell, run `Get-FileHash .\WebSticky-v1.7.1-chrome.zip -Algorithm SHA256` and compare the hash with the checksum under [release assets](https://github.com/arpbiswas04-coder/WebSticky/releases/tag/v1.7.1).
 3. Extract the package to a permanent folder. Keep it there while Chrome uses it. No Node.js installation is needed.
 4. In desktop Chrome open `chrome://extensions`, enable **Developer mode**, then select **Load unpacked**.
 5. Select the extracted folder containing `manifest.json`. Open Chrome's extensions menu and pin WebSticky.
@@ -77,7 +81,7 @@ If Chrome cannot find the manifest, check the selected folder and ZIP name. If n
 
 1. In WebSticky, open **Settings → Export JSON** and keep the backup outside the extension folder.
 2. Extract the new ZIP separately. Copy the extracted files into the same folder Chrome already loads, replacing matching files. Keep the existing extension installed and keep `manifest.json` at the folder root.
-3. Open `chrome://extensions`, click **Reload** on WebSticky, and refresh your open websites. Check that the version reads **1.7.0** and your notes appear in the dashboard.
+3. Open `chrome://extensions`, click **Reload** on WebSticky, and refresh your open websites. Check that the version reads **1.7.1** and your notes appear in the dashboard.
 
 Loading from another folder can create a separate extension with its own local storage. To bring notes into that installation, use **Settings → Import JSON** and choose **MERGE**.
 
@@ -227,7 +231,7 @@ npm.cmd run verify
 npm.cmd run zip
 ```
 
-The zip command runs verification and npm audit before packaging the tested build under `release/v1.7.0/` and smoke-testing the extracted archive. Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 16 unit tests, 42 integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy, conflicting edits, draft exports, backup restoration, storage quota failures, scheduling and notification recovery. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
+The zip command runs verification and npm audit before packaging the tested build under `release/v1.7.1/` and smoke-testing the extracted archive. Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 16 unit tests, 42 integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy, conflicting edits, draft exports, backup restoration, storage quota failures, scheduling and notification recovery. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
 
 ## Keyboard access
 

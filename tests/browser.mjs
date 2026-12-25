@@ -94,7 +94,29 @@ async function drag(name, x, y) {
 try {
   await launch();
   await shot(d, "empty");
-  await rpc("enable", url);
+  const denied = await d.evaluate(
+    async (url) =>
+      chrome.runtime.sendMessage({
+        op: "requestSite",
+        data: { url, tabId: 1, windowId: 1 },
+      }),
+    url,
+  );
+  assert.match(denied.error, /Restricted/);
+  // Exercise the actual popup click with the fixture's existing loopback grant.
+  {
+    const target = await ctx.newPage();
+    await target.goto(url);
+    const popup = await ctx.newPage();
+    await target.bringToFront();
+    await popup.goto(base + "/popup.html");
+    await popup.getByText("Enable on this site").click();
+    await popup.getByText("Website enabled").waitFor();
+    await popup.reload();
+    await popup.getByText("Website enabled").waitFor();
+    await popup.close();
+    await target.close();
+  }
   await open();
   await send("new");
   await p.mouse.click(490, 120);
@@ -373,6 +395,29 @@ try {
   await rpc("settings", { theme: "dark" });
   await wait();
   await shot(d, "dashboard-dark");
+  await d.locator(".card").first().hover();
+  await d.getByLabel("Select note").first().check();
+  assert.equal(await d.locator(".bulk button").count(), 4);
+  await shot(d, "bulk-actions");
+  await d.getByText("Clear selection").click();
+  await d.locator("nav").getByText("Websites", { exact: true }).click();
+  await d.locator(".siteGroup").first().click();
+  await shot(d, "site-actions");
+  for (const button of [
+    d.getByLabel("Open latest note on website"),
+    d.locator(".siteJump").first(),
+  ]) {
+    const expected = (await button.getAttribute("title")).split(" · ").at(-1);
+    const page = ctx.waitForEvent("page");
+    await button.click();
+    const opened = await page;
+    await opened.waitForURL(expected);
+    await opened.close();
+  }
+  await d.getByLabel("Back to websites").click();
+  await d.locator(".siteGroup").first().waitFor();
+  await d.locator("nav").getByText("Overview", { exact: true }).click();
+  await d.locator(".card").first().waitFor();
   assert.deepEqual(await papers(), lightPapers);
   await d.getByLabel("Switch view").click();
   await d.getByLabel("Filters", { exact: true }).click();
@@ -455,7 +500,24 @@ try {
       ),
       name + " overflow",
     );
-    if (name !== "onboarding") {
+    if (name === "onboarding") {
+      await a.getByRole("button", { name: "Lavender" }).click();
+      assert.equal(
+        await a
+          .getByRole("button", { name: "Lavender" })
+          .getAttribute("aria-pressed"),
+        "true",
+      );
+      await a.locator("summary").last().click();
+      await a.setViewportSize({ width: 360, height: 780 });
+      assert(
+        await a.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await a.getByText("Try the practice page").click();
+      await a.waitForURL(base + "/demo.html");
+    } else {
       await p.bringToFront();
       await a.reload();
       await wait();
@@ -526,7 +588,7 @@ try {
   await d.getByPlaceholder("Search your notebook").fill("nothing-matches-this");
   assert.equal(await d.locator(".bulk").count(), 0);
   await d.getByLabel("Clear search").click();
-  await d.locator(".backSite").click();
+  await d.getByLabel("Back to websites").click();
   assert.equal(await d.locator(".siteGroup").count(), 20);
   console.log(
     "Website grouping, scoped selection, panel navigation and search passed",

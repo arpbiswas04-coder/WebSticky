@@ -1,8 +1,11 @@
+import { Welcome } from "./Welcome";
 import { webPage, sensitivePage } from "./url";
 import { reminderLabel, reminderOrder } from "./reminders";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  ArrowLeft,
+  Download,
   Plus,
   Pencil,
   Ellipsis,
@@ -231,78 +234,46 @@ function App() {
       <span role="alert">{error} ×</span>
     </button>
   );
-  if (page === "onboarding" || demo)
+  if (page === "onboarding")
+    return (
+      <main data-theme={s.theme}>
+        <Welcome brand={logo} />
+      </main>
+    );
+  if (demo)
     return (
       <main className="welcome" data-theme={s.theme}>
         <section>
           {logo}
-          <h1>
-            {demo
-              ? "A place to experiment"
-              : "Make the internet your personal notebook."}
-          </h1>
-          {demo ? (
-            <>
-              <p>
-                Try selecting this sentence to leave a highlight, or attach a
-                note to the card below.
-              </p>
-              <div className="box">
-                <h2>Saturday at the botanical garden</h2>
-                <p>
-                  The glasshouse opens at nine. Bring a sketchbook and look for
-                  the giant water lilies.
-                </p>
-              </div>
-              <div className="row">
-                {["new", "attach"].map((action) => (
-                  <button
-                    key={action}
-                    onClick={async () => {
-                      window.dispatchEvent(
-                        new CustomEvent("practice", { detail: action }),
-                      );
-                    }}
-                  >
-                    {action}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <>
-              <p>
-                Enable WebSticky on a site, then choose how to save an idea.
-              </p>
-              <div className="steps">
-                <div>
-                  <StickyNote />
-                  <b>Write anywhere</b>Choose Floating note and click the page.
-                </div>
-                <div>
-                  <MousePointer2 />
-                  <b>Attach a note</b>Pick a heading or image to follow it.
-                </div>
-                <div>
-                  <Highlighter />
-                  <b>Highlight a passage</b>Select text to save the exact words.
-                </div>
-              </div>
-              <p>
-                Find your notes in the dashboard or side panel. Notes stay in
-                this browser. Websites may see overlays, so use private mode for
-                sensitive notes.
-              </p>
+          <h1>A place to experiment</h1>
+          <p>
+            Try selecting this sentence to leave a highlight, or attach a note
+            to the card below.
+          </p>
+          <div className="box">
+            <h2>Saturday at the botanical garden</h2>
+            <p>
+              The glasshouse opens at nine. Bring a sketchbook and look for the
+              giant water lilies.
+            </p>
+          </div>
+          <div className="row">
+            {["new", "attach"].map((action) => (
               <button
-                className="primary"
-                onClick={() => (location.href = "demo.html")}
+                key={action}
+                onClick={async () => {
+                  window.dispatchEvent(
+                    new CustomEvent("practice", { detail: action }),
+                  );
+                }}
               >
-                Try the practice page →
+                {action}
               </button>
-            </>
-          )}
+            ))}
+          </div>
+
           <button onClick={() => (location.href = "dashboard.html")}>
-            {demo ? "Open dashboard" : "Skip"}
+            Open dashboard
           </button>
         </section>
       </main>
@@ -349,9 +320,13 @@ function App() {
             className="primary"
             onClick={async () => {
               if (
-                await chrome.permissions.request({ origins: [pattern(url)] })
+                await call<boolean>("requestSite", {
+                  url,
+                  tabId: tab?.id,
+                  windowId: tab?.windowId,
+                })
               ) {
-                await call("enable", url);
+                sequence.current++;
                 access(true);
               }
             }}
@@ -484,6 +459,13 @@ function App() {
   const key = JSON.stringify([view, query, filter, sort, origin]);
   const limit = batch.key === key ? batch.limit : 60;
   const grouped = view === "Websites" && !filter.origin;
+  const latest =
+    view === "Websites" && filter.origin
+      ? rows.reduce<Note | undefined>(
+          (best, n) => (!best || best.updated < n.updated ? n : best),
+          undefined,
+        )
+      : undefined;
   const groups = grouped ? groupSites(rows) : [];
   const total = grouped ? groups.length : rows.length;
   const selection = new Set(selected);
@@ -651,15 +633,28 @@ function App() {
               </div>
             )}
             {view === "Websites" && filter.origin && (
-              <button
-                className="backSite"
-                onClick={() => {
-                  choose([]);
-                  set({ ...filter, origin: "" });
-                }}
-              >
-                ← Websites · {filter.origin}
-              </button>
+              <div className="siteTrail">
+                <button
+                  aria-label="Back to websites"
+                  title="Back to websites"
+                  onClick={() => {
+                    choose([]);
+                    set({ ...filter, origin: "" });
+                  }}
+                >
+                  <ArrowLeft />
+                </button>
+                <span>Websites · {filter.origin}</span>
+                {latest && (
+                  <button
+                    aria-label="Open latest note on website"
+                    title={"Jump to latest note · " + latest.url}
+                    onClick={() => jump(latest)}
+                  >
+                    <ArrowUpRight />
+                  </button>
+                )}
+              </div>
             )}
             {expanded && (
               <div className="row filters">
@@ -750,11 +745,21 @@ function App() {
             </div>
             {chosen.length > 0 && (
               <div className="bulk">
-                {chosen.length} selected{" "}
-                <button onClick={() => choose([])}>Clear selection</button>
-                <button onClick={() => bulk(false)}>Archive</button>
-                <button onClick={() => bulk(true)}>Delete</button>
+                <strong>{chosen.length} selected</strong>
+                <button onClick={() => choose([])}>
+                  <X />
+                  Clear selection
+                </button>
+                <button onClick={() => bulk(false)}>
+                  <Archive />
+                  Archive
+                </button>
+                <button className="bulkDelete" onClick={() => bulk(true)}>
+                  <Trash2 />
+                  Delete
+                </button>
                 <button onClick={() => download(chosen)}>
+                  <Download />
                   Export selected
                 </button>
               </div>
@@ -860,6 +865,18 @@ function App() {
                           ? "Global"
                           : n.origin.replace(/^https?:\/\//, "")}
                       </small>
+                      {view === "Websites" && n.scope !== "global" && (
+                        <button
+                          className="siteJump"
+                          aria-label={
+                            "Jump to note on page · " + (n.title || n.page)
+                          }
+                          title={n.url}
+                          onClick={() => jump(n)}
+                        >
+                          <ArrowUpRight />
+                        </button>
+                      )}
                     </div>
                     <button
                       className="preview"

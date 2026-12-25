@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.7.0 • Release candidate
+## 1.7.1 • Chrome beta
+
+- Introduce the smiling sticky note icon and an interactive welcome guide covering annotations, privacy and backups.
+- Separate Back and Jump in Websites. Open the latest visible note or jump from an individual card.
+- Give each selection action a labeled button and highlight Delete in red.
+- Finish approved website setup in the background, even when the permission prompt closes the popup. Reopening depends on browser support and focus.
+
+## 1.7.0 • Chrome beta
 
 - Recheck website grants, isolate sensitive routes and restrict extension page scripts and connections.
 - Validate links, filter rich text controls, preserve record identity and expand multi-tab tests.

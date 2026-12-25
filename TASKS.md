@@ -1,4 +1,4 @@
-# WebSticky acceptance checklist • 1.7.0
+# WebSticky acceptance checklist • 1.7.1
 
 - [x] §§1–5 — Local MV3 build, floating, pinned, element-linked, highlighted, page, site and global notes. Explicit site authorization.
 - [x] §§6–7 — Multi-signal anchoring, quote recovery, ambiguity preservation, manual reattachment, editing, customization, checklists, undo and autosave.

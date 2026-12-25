@@ -57,7 +57,6 @@ export default defineBackground(() => {
           "diagnostics",
           "undoImport",
           "discardSnapshot",
-          "enable",
         ]),
         data: z.unknown().optional(),
       })
@@ -128,11 +127,33 @@ export default defineBackground(() => {
     } else if (op === "diagnostics") return repo.diagnostics();
     else if (op === "undoImport") return repo.restore(undefined, true);
     else if (op === "discardSnapshot") await db.remove("recovery");
-    else if (op === "enable") {
-      const link = z.string().url().parse(data);
-      if (!webPage(link) || sensitivePage(link))
-        throw Error("Unsupported page");
-      const origin = pattern(link);
+    else throw Error("Unknown command");
+    return {};
+  }
+  // Start immediately while the popup click still carries a user gesture.
+  // Keep the prompt outside the write queue so unrelated edits can still save.
+  async function requestSite(
+    raw: unknown,
+    sender: chrome.runtime.MessageSender,
+  ) {
+    if (sender.url !== chrome.runtime.getURL("popup.html"))
+      throw Error("Restricted");
+    const { data } = z
+      .strictObject({
+        op: z.literal("requestSite"),
+        data: z.strictObject({
+          url: z.string().url(),
+          tabId: z.number().int().nonnegative(),
+          windowId: z.number().int().nonnegative(),
+        }),
+      })
+      .parse(raw);
+    const { url, tabId, windowId } = data;
+    if (!webPage(url) || sensitivePage(url)) throw Error("Unsupported page");
+    const origin = pattern(url);
+    if (!(await chrome.permissions.request({ origins: [origin] })))
+      return false;
+    await serial(async () => {
       if (!(await chrome.permissions.contains({ origins: [origin] })))
         throw Error("Access denied");
       const { hosts } = await db.get("hosts");
@@ -140,11 +161,34 @@ export default defineBackground(() => {
         hosts: [...new Set([...savedHosts(hosts), origin])],
       });
       await register(origin, true);
-    } else throw Error("Unknown command");
-    return {};
+    });
+    // Some browsers dismiss the popup while presenting native consent.
+    const tab = await chrome.tabs.get(tabId).catch(() => undefined);
+    if (
+      tab?.active &&
+      tab.windowId === windowId &&
+      tab.url &&
+      webPage(tab.url) &&
+      !sensitivePage(tab.url) &&
+      new URL(tab.url).origin === new URL(url).origin &&
+      (await chrome.windows.get(windowId)).focused
+    ) {
+      const open = await chrome.runtime.getContexts({
+        contextTypes: [chrome.runtime.ContextType.POPUP],
+        windowIds: [windowId],
+      });
+      if (!open.length)
+        await chrome.action.openPopup({ windowId }).catch(() => {
+          /* Access remains saved if the browser declines. */
+        });
+    }
+    return true;
   }
   chrome.runtime.onMessage.addListener((m, s, reply) => {
-    serial(() => serve(m, s)).then(reply, (e) => reply({ error: String(e) }));
+    (m?.op === "requestSite"
+      ? requestSite(m, s)
+      : serial(() => serve(m, s))
+    ).then(reply, (e) => reply({ error: String(e) }));
     return true;
   });
   function check(event: string) {
