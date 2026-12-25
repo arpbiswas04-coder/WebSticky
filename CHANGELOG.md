@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.0 • Unreleased
+## 1.5.0 • Chrome beta
 
 - Keep notified reminders active until completion. Snooze, reschedule, cancel or reopen from the editor.
 - Repair missing timers on worker activation and retry failed notifications. Preserve pending visits and browser openings while notifications are paused.
