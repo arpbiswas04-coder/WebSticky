@@ -20,6 +20,8 @@ A bookmark gets you back to an article. It rarely tells you which sentence made 
 
 ## Features
 
+**v1.7.0 release candidate** — Local review build for Chrome 125 or later. See the [release checklist](RELEASE.md), [security review](SECURITY.md), [test report](TEST_REPORT.md) and [store submission draft](store/LISTING.md). The public download remains v1.6.0 until a new release is published.
+
 **New in v1.6.0** — The dashboard loads 60 results at a time. Search and filters still cover the full library. Choose **Show more** to focus the first newly loaded note. See [keyboard controls](#keyboard-access) and [performance measurements](#local-chromium-measurements).
 
 **Reminders and preferences** — Reminders stay active after notification until you complete or cancel them. Settings now lets you choose reminder and snooze intervals, automatic display, and the typeface, text size and paper style for new notes.
@@ -225,7 +227,7 @@ npm.cmd run verify
 npm.cmd run zip
 ```
 
-Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 13 unit tests, 40 integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy, conflicting edits, draft exports, backup restoration, storage quota failures, scheduling and notification recovery. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
+The zip command runs verification and npm audit before packaging the tested build under `release/v1.7.0/` and smoke-testing the extracted archive. Verify runs typecheck, lint, test, build and test:e2e. The local Windows run passed 16 unit tests, 42 integration tests and one sequential browser workflow. Cases include duplicate anchors, inserted content, changed targets, delayed recovery, browser restart, dashboard edits, privacy, conflicting edits, draft exports, backup restoration, storage quota failures, scheduling and notification recovery. The browser fixture grants loopback access in a temporary manifest copy and restores the original permission set for the demo. Native prompts, OS delivery and assistive technology need manual checks.
 
 ## Keyboard access
 
@@ -260,7 +262,7 @@ Chrome internal pages, the Web Store, PDFs, nested frames and closed shadow tree
 
 ## Roadmap
 
-Possible future work includes better recovery after text edits, more testing on virtual lists, keyboard and screen reader improvements, and support for additional browsers. No cross-device sync or collaboration is currently provided.
+The next checks cover stable Chrome permissions, screen readers and real-world site compatibility. No cross-device sync or collaboration is currently provided.
 
 ## Contributing
 

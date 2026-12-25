@@ -1,4 +1,6 @@
-﻿import { z } from "zod";
+import { clean, sensitivePage } from "./url";
+export { clean } from "./url";
+import { z } from "zod";
 // Preserve the original seven color IDs in stored notes and exports.
 export const palette = [
   "#FFCA73",
@@ -23,23 +25,6 @@ export const colorNames = [
   "Peach",
 ];
 export const colorOrder = [0, 5, 7, 4, 2, 3, 1, 8, 6];
-export function clean(raw: string, fragment = true) {
-  const u = new URL(raw);
-  if (!["http:", "https:", "chrome-extension:"].includes(u.protocol))
-    throw Error("Unsupported page");
-  u.username = u.password = "";
-  for (const key of [...u.searchParams.keys()])
-    if (
-      /^(utm_|gclid$|fbclid$)|token|secret|password|auth|session|^code$|api.key|signature/i.test(
-        key,
-      )
-    )
-      u.searchParams.delete(key);
-  if (!fragment || /token|password|secret|code=|auth=/i.test(u.hash))
-    u.hash = "";
-  u.pathname = u.pathname.replace(/\/+$/, "");
-  return u.href;
-}
 const str = z.string().max(8192),
   num = z.number().finite(),
   date = num.int().min(0).max(8640000000000000);
@@ -73,8 +58,8 @@ export const quote = z.object({
   exact: str.min(1),
   before: str,
   after: str,
-  start: num,
-  end: num,
+  start: num.int().nonnegative(),
+  end: num.int().nonnegative(),
 });
 export const reminder = z.object({
   kind: z.enum(["time", "visit", "startup"]),
@@ -225,6 +210,7 @@ export function create(
   });
 }
 export function matches(n: Note, url: string, s = defaults) {
+  if (url.startsWith("http") && sensitivePage(url)) return false;
   return n.scope === "global"
     ? s.global
     : n.scope === "site"

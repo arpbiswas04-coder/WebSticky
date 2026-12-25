@@ -83,6 +83,12 @@ export function repository(db: Storage) {
     )
       throw Error("Conflict or inaccessible note");
     const patch = d.patch ?? {};
+    if (
+      old &&
+      (old.origin !== new URL(old.url).origin ||
+        ["version", "created", "url", "origin", "id"].some((k) => k in patch))
+    )
+      throw Error("Invalid record identity");
     if (old && d.base) {
       for (const field of Object.keys(patch) as (keyof Note)[]) {
         if (field === "status") continue;

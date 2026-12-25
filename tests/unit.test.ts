@@ -1,3 +1,4 @@
+import { sensitivePage, webPage } from "../core/url";
 import { savedHosts } from "../core/api";
 import { it, expect } from "vitest";
 import {
@@ -99,4 +100,33 @@ it("groups active page and site notes by exact origin", () => {
     [n.origin, 2],
     [other.origin, 1],
   ]);
+});
+
+it("retains author and resource parameters without credentials or tracking", () => {
+  expect(
+    clean("https://example.org/a/?author=A&msclkid=1&id=42&api_key=q"),
+  ).toBe("https://example.org/a?author=A&id=42");
+});
+it("pauses on sensitive paths and credential-bearing routes", () => {
+  for (const path of [
+    "/login",
+    "/checkout/step",
+    "/oauth2/return",
+    "/foo?token=a",
+    "/#access%5Ftoken=1",
+    "/a?apiKey=1",
+  ]) {
+    const url = "https://example.org" + path;
+    expect(sensitivePage(url)).toBe(true);
+    expect(matches({ ...n, scope: "site" }, url)).toBe(false);
+  }
+});
+it("restricts unsupported viewer, extension and store pages", () => {
+  for (const url of [
+    "chrome://settings",
+    "chrome-extension://id/options.html",
+    "https://chromewebstore.google.com/detail/example",
+    "https://example.org/doc.PDF#page=2",
+  ])
+    expect(webPage(url)).toBe(false);
 });

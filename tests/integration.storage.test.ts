@@ -97,3 +97,11 @@ it("preserves invalid preferences during repair and rejects unsafe exclusions", 
     bad: "value",
   });
 });
+
+it("rejects changes to an existing record's page identity", async () => {
+  const db = fixture();
+  await expect(
+    db.save({ id: n.id, patch: { url: "https://example.org/other" } }, permit),
+  ).rejects.toThrow();
+  expect(db.writes).toHaveLength(0);
+});

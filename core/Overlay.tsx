@@ -1,3 +1,4 @@
+import { webPage, sensitivePage } from "./url";
 import { mutationFilter } from "./fingerprint";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -109,7 +110,11 @@ export function mount() {
       [, tick] = useState(0),
       [message, info] = useState("");
     const { s, notes } = data,
-      off = s.private || s.excluded.includes(location.origin),
+      off =
+        s.private ||
+        s.excluded.includes(location.origin) ||
+        (location.protocol !== "chrome-extension:" &&
+          (!webPage(location.href) || sensitivePage(location.href))),
       invisible =
         off ||
         (hidden ?? s.autoShow === false) ||
@@ -161,6 +166,7 @@ export function mount() {
           return { s, notes };
         });
       } catch (e) {
+        set({ notes: [], s: { ...defaults, private: true } });
         info(String(e));
       }
     }
@@ -315,6 +321,26 @@ export function mount() {
         respond?: (state: string) => void,
       ) {
         if (sender && sender.id !== chrome.runtime.id) return;
+        if (
+          !m ||
+          ![
+            "refresh",
+            "jump",
+            "toggle",
+            "new",
+            "attach",
+            "reattach",
+            "page",
+            "highlight",
+            "annotate",
+          ].includes(m.action)
+        )
+          return;
+        if (
+          (m.action === "reattach" || m.action === "jump") &&
+          (!m.id || !/^[0-9a-f-]{36}$/i.test(m.id))
+        )
+          return;
         if (m.action === "refresh") {
           enqueueRefresh();
           return;

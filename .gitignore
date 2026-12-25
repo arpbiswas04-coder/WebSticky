@@ -22,9 +22,6 @@ release/
 *.crx
 /screenshots/
 /PROGRESS.md
-/TASKS.md
-/TEST_REPORT.md
-/RELEASE.md
 
 # Secrets and signing material
 .env

@@ -59,3 +59,12 @@ it("sanitizes pasted content", () =>
   expect(
     safe('<img onerror=alert(1)><a href="javascript:alert(2)">go</a>'),
   ).toBe("<a>go</a>"));
+
+it("keeps only checkbox controls and credential-free web links", () => {
+  const clean = safe(
+    '<input type="password"><input type="checkbox" checked><a href="https://user:pass@site.test/">private</a><a href="https://site.test/?token=x">token</a><a href="https://site.test/docs">docs</a>',
+  );
+  expect(clean).toContain("checkbox");
+  expect(clean).toContain("https://site.test/docs");
+  expect(clean).not.toMatch(/password|user:pass|token=x/);
+});

@@ -1,12 +1,12 @@
 {
   "name": "websticky",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "wxt",
-    "build": "wxt build",
-    "zip": "wxt zip",
+    "build": "wxt build && node scripts/notices.mjs",
+    "zip": "npm run verify && npm audit && node scripts/package.mjs",
     "typecheck": "wxt prepare && tsc --noEmit",
     "lint": "eslint core entrypoints",
     "format": "prettier --write core entrypoints tests *.ts",
@@ -14,40 +14,47 @@
     "test:unit": "vitest run --dir tests tests/unit",
     "test:integration": "vitest run --dir tests tests/integration",
     "test:e2e": "node tests/browser.mjs",
-    "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run test:e2e"
+    "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run test:e2e",
+    "store:assets": "node scripts/store-assets.mjs"
   },
   "dependencies": {
     "@fontsource/poppins": "^5.3.1",
     "@tiptap/extension-list": "^3.35.3",
     "@tiptap/react": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
-    "@types/chrome": "^0.3.10",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
     "dom-accessibility-api": "^0.7.1",
     "dompurify": "^3.5.2",
-    "eslint": "^9.39.5",
-    "jsdom": "^29.1.1",
     "lucide-react": "^1.96.0",
-    "playwright": "^1.66.1",
-    "prettier": "^3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "sharp": "^0.35.6",
-    "typescript": "^5.9.3",
-    "typescript-eslint": "^8.77.0",
-    "vitest": "^5.1.2",
-    "wxt": "^0.21.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@angular/compiler": "^21.2.28",
     "@angular/core": "^21.2.28",
     "@angular/platform-browser": "^21.2.28",
+    "@types/chrome": "^0.3.10",
     "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "fflate": "^0.8.4",
+    "jsdom": "^29.1.1",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
     "rxjs": "^7.8.2",
-    "vue": "^3.5.48"
+    "sharp": "^0.35.6",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48",
+    "wxt": "^0.21.5"
+  },
+  "overrides": {
+    "linkedom": {
+      "htmlparser2": "11.0.0"
+    }
   }
 }

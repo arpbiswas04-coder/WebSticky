@@ -15,3 +15,7 @@ activeTab lets the popup identify the current page. Optional HTTP and HTTPS host
 Settings exports JSON containing notes, including archived and trashed data, or a readable Markdown copy. Selected records can also be exported from the dashboard. JSON imports do not grant website permissions. Clearing storage does not revoke Chrome site permissions or erase exported files.
 
 Replacement imports keep one local snapshot of the previous notes, including archived and trashed items. Emptying Trash leaves that snapshot intact. Discard it in Settings to remove that copy. Unreadable records may be kept separately for manual recovery. Reset local data clears both the snapshot and isolated records. Draft exports and raw recovery files can contain private text. Keep them in a safe location.
+
+## Sensitive pages and access changes
+
+WebSticky pauses overlays on recognized sign-in, checkout, banking and payment routes and URLs with certain credential parameters. These checks are heuristic. A site may use an unrecognized path. Enable only sites you trust. The worker checks both your saved site choice and current Chrome access. Website grants apply to a scheme and hostname across ports. Use Chrome extension settings to revoke access, then reload open pages.

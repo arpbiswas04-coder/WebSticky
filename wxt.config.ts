@@ -7,7 +7,13 @@ export default defineConfig({
   },
   manifest: {
     name: "WebSticky",
-    description: "Make the internet your personal notebook.",
+    description:
+      "Attach sticky notes and highlights to web pages, organize them locally and set reminders to revisit what matters.",
+    minimum_chrome_version: "125",
+    content_security_policy: {
+      extension_pages:
+        "default-src 'self'; script-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'",
+    },
     permissions: [
       "activeTab",
       "storage",

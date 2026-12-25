@@ -1,3 +1,4 @@
+import { webPage, sensitivePage } from "../core/url";
 import { reconcile, syncAlarms, retryName } from "../core/reminders";
 import { repository, decodeSettings } from "../core/repository";
 import { schema, clean, matches, type Note } from "../core/model";
@@ -5,10 +6,10 @@ import { pattern, dashboard, savedHosts } from "../core/api";
 import { z } from "zod";
 export default defineBackground(() => {
   const db = chrome.storage.local;
-  void db.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+  const ready = db.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
   let queue = Promise.resolve();
   function serial<T>(fn: () => Promise<T>) {
-    const job = queue.then(fn);
+    const job = queue.then(() => ready).then(fn);
     queue = job.then(
       () => {},
       () => {},
@@ -17,7 +18,7 @@ export default defineBackground(() => {
   }
   const repo = repository(db),
     read = repo.read;
-  async function register(origin: string) {
+  async function register(origin: string, inject = false) {
     if (!(await chrome.permissions.contains({ origins: [origin] }))) return;
     const scripts = await chrome.scripting.getRegisteredContentScripts();
     if (!scripts.some((x) => x.matches?.includes(origin)))
@@ -28,8 +29,9 @@ export default defineBackground(() => {
           js: ["content-scripts/content.js"],
         },
       ]);
+    if (!inject) return;
     for (const t of await chrome.tabs.query({ url: origin }))
-      if (t.id)
+      if (t.id && t.url && webPage(t.url) && !sensitivePage(t.url))
         await chrome.scripting
           .executeScript({
             target: { tabId: t.id },
@@ -44,11 +46,56 @@ export default defineBackground(() => {
   async function serve(raw: unknown, sender: chrome.runtime.MessageSender) {
     if (sender.id !== chrome.runtime.id) throw Error("Invalid sender");
     const { op, data } = z
-      .object({ op: z.string(), data: z.unknown().optional() })
+      .strictObject({
+        op: z.enum([
+          "read",
+          "save",
+          "settings",
+          "reset",
+          "import",
+          "emptyTrash",
+          "diagnostics",
+          "undoImport",
+          "discardSnapshot",
+          "enable",
+        ]),
+        data: z.unknown().optional(),
+      })
       .parse(raw);
+    if (
+      [
+        "reset",
+        "discardSnapshot",
+        "undoImport",
+        "read",
+        "diagnostics",
+      ].includes(op) &&
+      data !== undefined
+    )
+      throw Error("Unexpected payload");
     const url = sender.url || "",
       trusted = url.startsWith(chrome.runtime.getURL(""));
-    const s = decodeSettings((await db.get("settings")).settings);
+    const { settings: stored, hosts } = await db.get(["settings", "hosts"]);
+    const s = decodeSettings(stored);
+    if (!trusted) {
+      if (op !== "read" && op !== "save") throw Error("Restricted");
+      const grant = webPage(url) ? pattern(url) : "";
+      if (
+        !grant ||
+        sender.frameId !== 0 ||
+        !sender.tab ||
+        sensitivePage(url) ||
+        !savedHosts(hosts).includes(grant) ||
+        !(await chrome.permissions.contains({ origins: [grant] }))
+      ) {
+        if (op === "read")
+          return {
+            notes: [],
+            s: { ...s, private: true, excluded: [], hidden: [] },
+          };
+        throw Error("Site access unavailable");
+      }
+    }
     const allowed = (n: Note) =>
       trusted ||
       (!s.private &&
@@ -82,14 +129,17 @@ export default defineBackground(() => {
     else if (op === "undoImport") return repo.restore(undefined, true);
     else if (op === "discardSnapshot") await db.remove("recovery");
     else if (op === "enable") {
-      const origin = pattern(z.string().url().parse(data));
+      const link = z.string().url().parse(data);
+      if (!webPage(link) || sensitivePage(link))
+        throw Error("Unsupported page");
+      const origin = pattern(link);
       if (!(await chrome.permissions.contains({ origins: [origin] })))
         throw Error("Access denied");
       const { hosts } = await db.get("hosts");
       await repo.write({
         hosts: [...new Set([...savedHosts(hosts), origin])],
       });
-      await register(origin);
+      await register(origin, true);
     } else throw Error("Unknown command");
     return {};
   }
@@ -164,14 +214,27 @@ export default defineBackground(() => {
   });
   // Worker activation repairs lost timers without treating a worker wake as browser startup.
   void check("wake");
-  chrome.permissions.onRemoved.addListener(async () => {
-    for (const r of await chrome.scripting.getRegisteredContentScripts())
-      if (
-        r.matches &&
-        !(await chrome.permissions.contains({ origins: r.matches }))
-      )
-        await chrome.scripting.unregisterContentScripts({ ids: [r.id] });
-  });
+  chrome.permissions.onRemoved.addListener(
+    () =>
+      void serial(async () => {
+        const retained: string[] = [];
+        for (const host of savedHosts((await db.get("hosts")).hosts))
+          if (await chrome.permissions.contains({ origins: [host] }))
+            retained.push(host);
+        await repo.write({ hosts: retained });
+        for (const tab of await chrome.tabs.query({}))
+          if (tab.id)
+            void chrome.tabs
+              .sendMessage(tab.id, { action: "refresh" })
+              .catch(() => {});
+        for (const r of await chrome.scripting.getRegisteredContentScripts())
+          if (
+            r.matches &&
+            !(await chrome.permissions.contains({ origins: r.matches }))
+          )
+            await chrome.scripting.unregisterContentScripts({ ids: [r.id] });
+      }),
+  );
   chrome.runtime.onStartup.addListener(() => void check("startup"));
   chrome.alarms.onAlarm.addListener((a) => {
     if (a.name.startsWith("n:") || a.name === retryName) void check("time");
@@ -180,7 +243,12 @@ export default defineBackground(() => {
   chrome.tabs.onUpdated.addListener((id, change, t) => {
     if (change.url)
       void chrome.tabs.sendMessage(id, { action: "refresh" }).catch(() => {});
-    if (change.status === "complete" && t.url?.startsWith("http"))
+    if (
+      change.status === "complete" &&
+      t.url &&
+      webPage(t.url) &&
+      !sensitivePage(t.url)
+    )
       void check(new URL(t.url).origin);
   });
   const actions = {

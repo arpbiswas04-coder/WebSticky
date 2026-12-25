@@ -202,6 +202,41 @@ try {
   await open();
   assert.equal(await title().inputValue(), saved.title);
   console.log("Persistence OK");
+  const second = await ctx.newPage();
+  await second.goto(url);
+  await second.locator(".float").waitFor();
+  await rpc("save", { id: saved.id, patch: { title: "Two tabs" } });
+  await second.locator('input[aria-label="Title"]').evaluate((el) => el.blur());
+  await second.waitForFunction(
+    () =>
+      document
+        .querySelector("web-sticky")
+        ?.shadowRoot.querySelector('input[aria-label="Title"]')?.value ===
+      "Two tabs",
+  );
+  await rpc("save", { id: saved.id, patch: { title: saved.title } });
+  await rpc("save", { id: saved.id, patch: { scope: "site" } });
+  await second.goto(url + "article");
+  await second.locator(".float").waitFor();
+  await second.goto(url + "checkout");
+  await second.locator("web-sticky").waitFor({ state: "attached" });
+  await second.waitForLoadState("load");
+  await second.waitForTimeout(350);
+  assert.equal(await second.locator(".float").count(), 0);
+  await second.close();
+  await rpc("save", { id: saved.id, patch: { scope: "page" } });
+  const hosts = await w.evaluate(async () => {
+    const { hosts } = await chrome.storage.local.get("hosts");
+    await chrome.storage.local.set({ hosts: [] });
+    return hosts;
+  });
+  await send("refresh");
+  await p.locator(".float").waitFor({ state: "detached" });
+  await w.evaluate((hosts) => chrome.storage.local.set({ hosts }), hosts);
+  await send("refresh");
+  await title().waitFor();
+  console.log("Multi-tab sync and withdrawal of site authorization passed");
+
   await checkAccess(d, p, send, ctx, base);
   await send("attach");
   await p

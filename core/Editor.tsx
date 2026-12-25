@@ -1,3 +1,4 @@
+import { safeLink } from "./url";
 import { ReminderControls } from "./ReminderControls";
 import { download } from "./download";
 import React, { useState, useEffect, useRef } from "react";
@@ -60,7 +61,10 @@ export function Colors({
   );
 }
 export function safe(html: string) {
-  return purify.sanitize(html, {
+  const fragment = purify.sanitize(html, {
+    RETURN_DOM_FRAGMENT: true,
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
     ALLOWED_TAGS: [
       "p",
       "strong",
@@ -84,8 +88,15 @@ export function safe(html: string) {
       "h3",
     ],
     ALLOWED_ATTR: ["href", "type", "checked", "data-type", "data-checked"],
-    ALLOWED_URI_REGEXP: /^https?:\/\//i,
   });
+  if (!fragment) return "";
+  for (const a of fragment.querySelectorAll("a[href]"))
+    if (!safeLink(a.getAttribute("href")!)) a.removeAttribute("href");
+  for (const input of fragment.querySelectorAll("input"))
+    if (input.type !== "checkbox") input.remove();
+  const box = document.createElement("div");
+  box.append(fragment);
+  return box.innerHTML;
 }
 const tools = [
   { icon: Bold, label: "Bold", mark: "bold", command: "toggleBold" },
@@ -258,7 +269,7 @@ export function Editor({
       transformPastedHTML: safe,
       handleClick: (_, _pos, e) => {
         const link = (e.target as Element).closest("a");
-        if (link && /^https?:\/\//i.test(link.href)) {
+        if (link && safeLink(link.href)) {
           window.open(link.href, "_blank", "noopener,noreferrer");
           return true;
         }
@@ -442,7 +453,7 @@ export function Editor({
             e.preventDefault();
             if (!editor) return;
             const href = address.trim();
-            if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) return;
+            if (!safeLink(href)) return;
             const chain = editor.chain().focus().extendMarkRange("link");
             if (editor.state.selection.empty && !editor.isActive("link"))
               chain

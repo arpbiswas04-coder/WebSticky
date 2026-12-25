@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0 • Release candidate
+
+- Recheck website grants, isolate sensitive routes and restrict extension page scripts and connections.
+- Validate links, filter rich text controls, preserve record identity and expand multi-tab tests.
+- Update the build parser and lint tooling. Verify the ZIP in a fresh browser profile and include third-party notices.
+- Prepare store images, listing text, test evidence and a manual submission checklist.
+
 ## 1.6.0 • Chrome beta
 
 - Render dashboard results in groups of 60, load preferences on demand and reuse unchanged floating editors during layout updates.

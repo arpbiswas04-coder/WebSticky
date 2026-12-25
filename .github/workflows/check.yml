@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
-      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .venv/playwright
+      - run: npm run zip

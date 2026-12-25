@@ -1,3 +1,4 @@
+import { webPage, sensitivePage } from "./url";
 import { reminderLabel, reminderOrder } from "./reminders";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -100,7 +101,7 @@ function App() {
         currentWindow: true,
       });
       target(t);
-      if (popup && t?.url?.startsWith("http")) {
+      if (popup && t?.url && webPage(t.url)) {
         const site = pattern(t.url);
         access(
           (await chrome.scripting.getRegisteredContentScripts()).some((r) =>
@@ -148,12 +149,7 @@ function App() {
     };
   }, []);
   const url = tab?.url || "",
-    supported =
-      /^https?:/.test(url) &&
-      !/^https:\/\/(chromewebstore.google.com|chrome.google.com\/webstore)/.test(
-        url,
-      ) &&
-      !url.split("?")[0]?.endsWith(".pdf"),
+    supported = webPage(url) && !sensitivePage(url),
     origin = supported ? new URL(url).origin : "",
     excluded = s.excluded.includes(origin),
     current = notes.find((n) => n.id === id);
@@ -188,6 +184,10 @@ function App() {
     edit(n.id);
   }
   async function jump(n: Note, action = "jump") {
+    if (!webPage(n.url) && n.url !== chrome.runtime.getURL("demo.html")) {
+      warn("This page is unavailable. Open the note here instead.");
+      return;
+    }
     const t =
       panel && supported && matches(n, url, s)
         ? tab
@@ -340,7 +340,10 @@ function App() {
             </button>
           ))}
         {!supported ? (
-          <p>Use the dashboard for global notes here.</p>
+          <p>
+            WebSticky is paused on restricted or sensitive pages. Use the
+            dashboard here.
+          </p>
         ) : !enabled ? (
           <button
             className="primary"
@@ -930,7 +933,10 @@ function App() {
                               <>
                                 <button
                                   onClick={() =>
-                                    chrome.tabs.create({ url: n.url })
+                                    webPage(n.url) ||
+                                    n.url === chrome.runtime.getURL("demo.html")
+                                      ? chrome.tabs.create({ url: n.url })
+                                      : warn("Unsupported page")
                                   }
                                 >
                                   Open original page
